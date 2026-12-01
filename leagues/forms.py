@@ -17,7 +17,7 @@ class CompetitionForm(forms.ModelForm):
     class Meta:
         model = Competition
         fields = ["name", "kind", "location", "start_date", "weeks", "start_time", "end_time",
-                  "game_minutes", "num_courts", "time_zone", "allow_player_scores", "advance_count",
+                  "game_minutes", "num_courts", "time_zone", "allow_player_scores", "playoffs", "playoff_night", "advance_count",
                   "bracket_format", "notes"]
         widgets = {
             "start_date": DateInput(), "start_time": TimeInput(), "end_time": TimeInput(),
@@ -26,7 +26,8 @@ class CompetitionForm(forms.ModelForm):
         labels = {
             "kind": "Format", "weeks": "Weeks", "game_minutes": "Minutes per game",
             "num_courts": "Courts available", "time_zone": "Time zone", "allow_player_scores": "Players can enter scores",
-            "advance_count": "Teams advancing to bracket", "bracket_format": "Bracket matches",
+            "advance_count": "Teams advancing", "bracket_format": "Bracket / playoff matches",
+            "playoffs": "End-of-season playoffs", "playoff_night": "Play playoffs on an extra night",
         }
 
     def clean(self):
@@ -37,6 +38,8 @@ class CompetitionForm(forms.ModelForm):
             self.add_error("weeks", "Between 1 and 52 weeks.")
         if data.get("num_courts") is not None and not 1 <= data["num_courts"] <= 50:
             self.add_error("num_courts", "Between 1 and 50 courts.")
+        if data.get("advance_count") is not None and not 2 <= data["advance_count"] <= 64:
+            self.add_error("advance_count", "Between 2 and 64 teams.")
         if data.get("game_minutes") is not None and data["game_minutes"] < 5:
             self.add_error("game_minutes", "At least 5 minutes.")
         return data
@@ -138,3 +141,18 @@ class CourtCapsForm(forms.Form):
                 help_text=f"Suggested: {suggested.get(d.pk, 0)}")
             self.fields[f"games_{d.pk}"] = forms.IntegerField(
                 min_value=1, max_value=20, initial=d.games_per_session, label="Games / week")
+
+
+class PlayoffForm(forms.ModelForm):
+    """Turn on end-of-season playoffs for a league (at the start or once the season is done)."""
+    class Meta:
+        model = Competition
+        fields = ["advance_count", "bracket_format", "playoff_night"]
+        labels = {"advance_count": "Teams advancing from each division",
+                  "bracket_format": "Playoff matches", "playoff_night": "Play playoffs on an extra night"}
+
+    def clean_advance_count(self):
+        n = self.cleaned_data["advance_count"]
+        if not 2 <= n <= 64:
+            raise forms.ValidationError("Between 2 and 64 teams.")
+        return n

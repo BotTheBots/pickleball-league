@@ -42,9 +42,11 @@ class PageSmokeTests(TestCase):
 
     def pages(self, comp):
         game = Game.objects.filter(session__competition=comp).first()
-        return [f"/c/{comp.pk}/view/", f"/c/{comp.pk}/schedule/", f"/c/{comp.pk}/board/",
-                f"/c/{comp.pk}/standings/", f"/c/{comp.pk}/standings/?sort=points",
-                f"/c/{comp.pk}/bracket/", f"/game/{game.pk}/"]
+        pages = [f"/c/{comp.pk}/view/", f"/c/{comp.pk}/schedule/", f"/c/{comp.pk}/board/",
+                 f"/c/{comp.pk}/standings/", f"/c/{comp.pk}/standings/?sort=points", f"/game/{game.pk}/"]
+        if comp.has_bracket:  # a league without playoffs redirects instead
+            pages.append(f"/c/{comp.pk}/bracket/")
+        return pages
 
     def test_admin_pages(self):
         self.client.login(username="demo", password="pickleball")
@@ -55,6 +57,8 @@ class PageSmokeTests(TestCase):
                 "/dashboard/", f"/c/{comp.pk}/", f"/c/{comp.pk}/edit/", f"/c/{comp.pk}/roster/",
                 f"/c/{comp.pk}/co-admins/", f"/c/{comp.pk}/courts/", f"/c/{comp.pk}/plan/",
                 f"/c/{comp.pk}/review/", f"/d/{div.pk}/", f"/qr/{div.join_code}.svg"]
+            if not comp.is_tournament:
+                urls.append(f"/c/{comp.pk}/playoffs/")
             if team:
                 urls.append(f"/d/{div.pk}/teams/{team.pk}/")
             for url in urls:

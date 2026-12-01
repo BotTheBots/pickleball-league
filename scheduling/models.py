@@ -10,13 +10,20 @@ class Session(models.Model):
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="sessions")
     number = models.PositiveSmallIntegerField()
     date = models.DateField()
+    is_playoff = models.BooleanField(default=False, help_text="Extra night for the playoff bracket")
 
     class Meta:
         ordering = ["number"]
         unique_together = [("competition", "number")]
 
     def __str__(self):
+        if self.is_playoff:
+            return f"Playoffs · {self.date:%a %b %d}"
         return f"Week {self.number} · {self.date:%a %b %d}"
+
+    @property
+    def short_label(self):
+        return "Playoffs" if self.is_playoff else f"Wk {self.number}"
 
     def slot_time(self, slot):
         start = datetime.datetime.combine(self.date, self.competition.start_time)

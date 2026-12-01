@@ -127,8 +127,10 @@ def standings(request, pk):
     rows = division_standings(current, sort) if current else []
     me = access.players_for(request, comp)
     my_keys = {p.pk if p.division.is_scramble else p.team_id for p in me if p.division_id == getattr(current, "pk", None)}
-    advance = comp.advance_count if comp.is_tournament and current and not current.is_scramble else 0
+    advance = comp.advance_count if comp.has_bracket and current and not current.is_scramble else 0
     return render(request, "scoring/standings.html", {
         "competition": comp, "divisions": divisions, "current": current, "rows": rows, "sort": sort,
         "my_keys": my_keys, "advance": advance, "role": access.role_for(request, comp),
+        "offer_playoffs": (comp.is_admin(request.user) and not comp.has_bracket
+                           and not comp.playoffs_declined and comp.season_complete()),
     })

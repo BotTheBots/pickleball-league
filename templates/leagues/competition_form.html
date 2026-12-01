@@ -24,11 +24,13 @@
       </div>
     </fieldset>
     <fieldset>
-      <legend>Scores &amp; tournament rules</legend>
+      <legend>Scores, playoffs &amp; brackets</legend>
       <div>{{ form.allow_player_scores }} {{ form.allow_player_scores.label_tag }}<span class="helptext">{{ form.allow_player_scores.help_text }} After game day, only admins can change scores.</span></div>
+      <div>{{ form.playoffs }} {{ form.playoffs.label_tag }}<span class="helptext">Leagues only, optional. You can also decide when the season ends. Tournaments always end in a bracket.</span></div>
+      <div>{{ form.playoff_night }} {{ form.playoff_night.label_tag }}<span class="helptext">On: a separate night one week after the last week. Off: right after the last week's games.</span></div>
       <div class="form-grid">
         <div>{{ form.advance_count.label_tag }}<span class="helptext">{{ form.advance_count.help_text }}</span>{{ form.advance_count }}{{ form.advance_count.errors }}</div>
-        <div>{{ form.bracket_format.label_tag }}<span class="helptext">Used only for tournaments.</span>{{ form.bracket_format }}</div>
+        <div>{{ form.bracket_format.label_tag }}<span class="helptext">For tournament brackets and league playoffs.</span>{{ form.bracket_format }}</div>
       </div>
     </fieldset>
     <div style="display:flex;gap:.5rem">

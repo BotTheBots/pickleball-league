@@ -7,6 +7,9 @@
   {% for label, done in steps %}<li class="{% if done %}done{% endif %}">{{ label }}</li>{% endfor %}
 </ol>
 
+{% if season_offer %}
+  <div class="callout good" style="margin-bottom:1rem">🏆 The regular season is done. <a href="{% url 'playoffs_setup' competition.pk %}"><b>Hold playoffs</b></a>, or keep the final standings as the result.</div>
+{% endif %}
 {% if attention %}
   <div class="callout" style="margin-bottom:1rem">⚠ {{ attention }} score{{ attention|pluralize }} waiting for confirmation or disputed. <a href="{% url 'review' competition.pk %}"><b>Review now →</b></a></div>
 {% endif %}
@@ -65,7 +68,8 @@
       <h3>Schedule</h3>
       {% if n_games %}<p><b>{{ n_games }}</b> games scheduled.</p>{% else %}<p class="muted">Not generated yet.</p>{% endif %}
       <a class="btn primary block" href="{% url 'plan' competition.pk %}">{% if n_games %}Preview &amp; regenerate{% else %}Preview &amp; generate schedule{% endif %}</a>
-      {% if competition.is_tournament %}<a class="btn block" style="margin-top:.5rem" href="{% url 'bracket' competition.pk %}">Brackets</a>{% endif %}
+      {% if competition.has_bracket %}<a class="btn block" style="margin-top:.5rem" href="{% url 'bracket' competition.pk %}">{{ competition.bracket_label }}</a>
+      {% else %}<a class="btn block" style="margin-top:.5rem" href="{% url 'playoffs_setup' competition.pk %}">Add playoffs (optional)</a>{% endif %}
     </div>
     <div class="card">
       <h3>Spectator code</h3>
@@ -82,7 +86,8 @@
         <dt>Game length</dt><dd>{{ competition.game_minutes }} min</dd>
         <dt>Time zone</dt><dd>{{ competition.get_time_zone_display }}</dd>
         <dt>Player scores</dt><dd>{% if competition.allow_player_scores %}Allowed (game day){% else %}Admins only{% endif %}</dd>
-        {% if competition.is_tournament %}<dt>Bracket</dt><dd>Top {{ competition.advance_count }} · {{ competition.get_bracket_format_display }}</dd>{% endif %}
+        {% if competition.has_bracket %}<dt>{{ competition.bracket_label }}</dt><dd>Top {{ competition.advance_count }} · {{ competition.get_bracket_format_display }}{% if competition.playoff_night and not competition.is_tournament %} · extra night{% endif %}</dd>
+        {% else %}<dt>Playoffs</dt><dd>None (standings decide)</dd>{% endif %}
       </dl>
       <div style="display:flex;gap:.4rem;margin-top:.75rem;flex-wrap:wrap">
         <a class="btn small" href="{% url 'competition_edit' competition.pk %}">Edit settings</a>

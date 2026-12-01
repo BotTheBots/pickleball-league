@@ -227,6 +227,7 @@ def competition_detail(request, pk):
     return render(request, "leagues/competition_detail.html", {
         "competition": comp, "divisions": divisions, "grid": grid, "n_games": n_games,
         "attention": attention, "steps": steps,
+        "season_offer": not comp.has_bracket and not comp.playoffs_declined and comp.season_complete(),
     })
 
 
@@ -317,7 +318,7 @@ def division_detail(request, pk):
         p.save()
         messages.success(request, f"Added {p.name}.")
         return redirect("division_detail", pk=division.pk)
-    sessions = list(comp.sessions.all())
+    sessions = list(comp.regular_sessions())
     players = list(division.players.select_related("team").prefetch_related("unavailable_sessions"))
     for p in players:
         away = {s.pk for s in p.unavailable_sessions.all()}
@@ -390,7 +391,7 @@ def team_edit(request, pk, team_id):
 @require_POST
 def availability(request, pk):
     division = access.admin_division(request, pk)
-    sessions = list(division.competition.sessions.all())
+    sessions = list(division.competition.regular_sessions())
     for p in division.players.all():
         away = [s for s in sessions if request.POST.get(f"away_{p.pk}_{s.pk}")]
         p.unavailable_sessions.set(away)

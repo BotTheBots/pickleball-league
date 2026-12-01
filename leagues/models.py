@@ -60,7 +60,17 @@ class Competition(models.Model):
         default=False,
         help_text="Let players enter scores on game day (an opponent must confirm).")
 
-    # Tournament settings
+    # Brackets: always used by tournaments; optional end-of-season playoffs for leagues.
+    playoffs = models.BooleanField(
+        default=False,
+        help_text="Leagues only: finish the season with a playoff bracket seeded from the standings.")
+    playoff_night = models.BooleanField(
+        default=False,
+        help_text="Play the bracket on an extra night one week after the last week "
+                  "(otherwise it's played after the last week's games).")
+    playoffs_declined = models.BooleanField(
+        default=False, editable=False,
+        help_text="Organizer chose to finish with standings only (hides the end-of-season offer).")
     advance_count = models.PositiveSmallIntegerField(
         default=4, help_text="How many teams per division advance to the bracket.")
     bracket_format = models.PositiveSmallIntegerField(choices=BRACKET_CHOICES, default=BO1)
@@ -90,6 +100,26 @@ class Competition(models.Model):
     def is_tournament(self):
         return self.kind == self.TOURNAMENT
 
+    @property
+    def has_bracket(self):
+        """Tournaments always end in a bracket; leagues only if playoffs are turned on."""
+        return self.is_tournament or self.playoffs
+
+    @property
+    def bracket_label(self):
+        return "Bracket" if self.is_tournament else "Playoffs"
+
+    def season_complete(self):
+        """Every regular-season game has a final score, or the last regular week has passed."""
+        from scheduling.models import Game
+        games = Game.objects.filter(session__competition=self, stage=Game.ROUND_ROBIN)
+        if not games.exists():
+            return False
+        if not games.exclude(status=Game.FINAL).exists():
+            return True
+        last = self.sessions.filter(is_playoff=False).order_by("-number").first()
+        return bool(last and self.today() > last.date)
+
     def today(self):
         """Today's date where the league plays."""
         return timezone.localdate(timezone=zoneinfo.ZoneInfo(self.time_zone))
@@ -104,11 +134,28 @@ class Competition(models.Model):
         return [self.start_date + datetime.timedelta(weeks=i) for i in range(self.weeks)]
 
     def sync_sessions(self):
-        """Make sure there is one Session row per week."""
+        """One Session per week, plus an extra playoff night when that option is on."""
         from scheduling.models import Session
         for i, d in enumerate(self.session_dates(), start=1):
-            Session.objects.update_or_create(competition=self, number=i, defaults={"date": d})
-        Session.objects.filter(competition=self, number__gt=self.weeks).delete()
+            Session.objects.update_or_create(competition=self, number=i,
+                                             defaults={"date": d, "is_playoff": False})
+        extra = Session.objects.filter(competition=self, number__gt=self.weeks)
+        keep = None
+        if self.has_bracket and self.playoff_night:
+            date = self.start_date + datetime.timedelta(weeks=self.weeks)
+            night = extra.order_by("number").first()
+            if night:
+                Session.objects.filter(pk=night.pk).update(number=self.weeks + 1, date=date, is_playoff=True)
+            else:
+                night = Session.objects.create(competition=self, number=self.weeks + 1, date=date,
+                                               is_playoff=True)
+            keep = night.pk
+        # Remove leftover nights, but never the playoff night or one that already has games on it.
+        leftovers = extra.exclude(pk=keep) if keep else extra
+        leftovers.filter(games__isnull=True).delete()
+
+    def regular_sessions(self):
+        return self.sessions.filter(is_playoff=False)
 
 
 class Division(models.Model):

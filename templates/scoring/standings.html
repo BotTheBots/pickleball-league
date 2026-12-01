@@ -2,6 +2,16 @@
 {% block title %}Standings{% endblock %}
 {% block content %}
 {% include "_compnav.html" with tab="standings" %}
+{% if offer_playoffs %}
+<div class="card" style="border-color:#c4dd38;background:#fbfee9;margin-bottom:1rem">
+  <h2 style="margin:0 0 .3rem">🏆 The regular season is done!</h2>
+  <p style="margin:0 0 .75rem">Finish with playoffs seeded from these standings, or let the final standings decide the winner.</p>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <a class="btn primary" href="{% url 'playoffs_setup' competition.pk %}">Set up playoffs</a>
+    <form method="post" action="{% url 'playoffs_setup' competition.pk %}">{% csrf_token %}<button class="btn" name="action" value="decline">No playoffs, the standings decide</button></form>
+  </div>
+</div>
+{% endif %}
 <div class="pills">
   {% for d in divisions %}<a href="?division={{ d.pk }}&sort={{ sort }}" class="{% if d == current %}active{% endif %}"><span class="dot bg-{{ d.kind }}"></span> {{ d }}</a>{% endfor %}
 </div>
@@ -30,7 +40,9 @@
 <p class="muted" style="font-size:.85rem;margin-top:.75rem">
   W/L = rounds won and lost (4 rounds per game, played to 11). Points = points scored across all rounds.
   {% if sort == 'wins' %}Ties are broken by head-to-head, then point difference, then points scored.{% else %}Ties are broken by wins, then point difference.{% endif %}
-  {% if advance %}Teams above the dashed line advance to the bracket.{% endif %}
+  {% if advance %}Teams above the dashed line {% if competition.is_tournament %}advance to the bracket{% else %}make the playoffs{% endif %}.
+  {% elif not competition.has_bracket %}<br><b>This is a league with no playoffs: the final standings decide the winner.</b>{% if role == "admin" %} <a href="{% url 'playoffs_setup' competition.pk %}">Add playoffs</a>{% endif %}
+  {% elif current.is_scramble %}<br><b>Scramble divisions have no playoffs: the final standings decide the winner.</b>{% endif %}
 </p>
 {% else %}<div class="card empty-state">No divisions yet.</div>{% endif %}
 {% endblock %}

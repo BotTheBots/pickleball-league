@@ -3,7 +3,7 @@
 {% block content %}
 {% include "_compnav.html" with tab="board" %}
 <div class="pills">
-  {% for s in sessions %}<a href="?week={{ s.number }}" class="{% if s == current %}active{% endif %}">Wk {{ s.number }} · {{ s.date|date:"M j" }}</a>{% endfor %}
+  {% for s in sessions %}<a href="?week={{ s.number }}" class="{% if s == current %}active{% endif %}">{{ s.short_label }} · {{ s.date|date:"M j" }}</a>{% endfor %}
 </div>
 <div class="legend">
   {% for k, label in kinds %}<span><i class="dot bg-{{ k }}"></i>{{ label }}</span>{% endfor %}

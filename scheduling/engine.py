@@ -214,7 +214,7 @@ def build_plan(competition, seed=None):
         seed = random.randint(1, 999_999)
     rng = random.Random(seed)
     competition.sync_sessions()
-    sessions = list(competition.sessions.all())
+    sessions = list(competition.regular_sessions())  # the playoff night is not round robin
     divisions = list(competition.divisions.prefetch_related("players", "teams__players"))
     caps = effective_caps(competition)
     prefs = preferred_courts(divisions, caps, competition.num_courts)

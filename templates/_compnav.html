@@ -14,6 +14,6 @@
   <a href="{% url 'schedule' competition.pk %}" class="{% if tab == 'schedule' %}active{% endif %}">Schedule</a>
   <a href="{% url 'board' competition.pk %}" class="{% if tab == 'board' %}active{% endif %}">Court board</a>
   <a href="{% url 'standings' competition.pk %}" class="{% if tab == 'standings' %}active{% endif %}">Standings</a>
-  {% if competition.is_tournament %}<a href="{% url 'bracket' competition.pk %}" class="{% if tab == 'bracket' %}active{% endif %}">Bracket</a>{% endif %}
+  {% if competition.has_bracket or role == "admin" %}<a href="{% url 'bracket' competition.pk %}" class="{% if tab == 'bracket' %}active{% endif %}">{{ competition.bracket_label }}</a>{% endif %}
   {% if role == "admin" %}<a href="{% url 'competition_detail' competition.pk %}" class="{% if tab == 'manage' %}active{% endif %}">⚙ Manage</a>{% endif %}
 </nav>

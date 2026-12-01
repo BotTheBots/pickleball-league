@@ -2,7 +2,13 @@
 {% block title %}Bracket{% endblock %}
 {% block content %}
 {% include "_compnav.html" with tab="bracket" %}
-<p class="muted">Top {{ competition.advance_count }} from each round robin advance · {{ competition.get_bracket_format_display }}</p>
+<div class="page-head" style="margin-bottom:.5rem">
+  <p class="muted" style="margin:0">Top {{ competition.advance_count }} in each division {% if competition.is_tournament %}advance from the round robin{% else %}make the playoffs{% endif %} · {{ competition.get_bracket_format_display }}{% if competition.playoff_night and not competition.is_tournament %} · played on a separate playoff night{% endif %}</p>
+  {% if is_admin %}<div class="actions">
+    {% if not competition.is_tournament %}<a class="btn small" href="{% url 'playoffs_setup' competition.pk %}">Playoff settings</a>{% endif %}
+    {% if any_missing %}<form method="post" action="{% url 'bracket_generate_all' competition.pk %}" data-confirm="Create brackets for every division that doesn't have one yet, seeded from the current standings?">{% csrf_token %}<button class="btn small primary">Create all brackets</button></form>{% endif %}
+  </div>{% endif %}
+</div>
 {% for s in sections %}
 <div class="card" style="margin-bottom:1rem">
   <div class="card-head">
@@ -11,7 +17,7 @@
     {% if is_admin %}
       <form class="right" method="post" action="{% url 'bracket_generate' s.division.pk %}"
             data-confirm="{% if s.rr_left %}{{ s.rr_left }} round-robin game(s) still have no final score. {% endif %}{% if s.rounds %}This replaces the existing bracket. {% endif %}Seed the bracket from the current standings?">
-        {% csrf_token %}<button class="btn small {% if not s.rounds %}primary{% endif %}">{% if s.rounds %}Re-seed{% else %}Create bracket{% endif %}</button></form>
+        {% csrf_token %}<button class="btn small {% if not s.rounds %}primary{% endif %}">{% if s.rounds %}Re-seed{% else %}Create {{ competition.bracket_label|lower }}{% endif %}</button></form>
     {% endif %}
   </div>
   {% if s.rounds %}
@@ -29,10 +35,10 @@
       {% endfor %}
     </div>
   {% else %}
-    <p class="muted">The bracket is created from the round-robin standings{% if s.rr_left %} — {{ s.rr_left }} round-robin game{{ s.rr_left|pluralize }} still to finish{% endif %}.</p>
+    <p class="muted">Not created yet. It's seeded from the {% if competition.is_tournament %}round-robin{% else %}regular-season{% endif %} standings{% if s.rr_left %}; {{ s.rr_left }} game{{ s.rr_left|pluralize }} still {{ s.rr_left|pluralize:"has,have" }} no final score{% endif %}.</p>
   {% endif %}
 </div>
 {% empty %}
-<div class="card empty-state">No team divisions. Scramble divisions don't have brackets.</div>
+<div class="card empty-state">No team divisions. Scramble divisions don't have brackets; their standings decide the winner.</div>
 {% endfor %}
 {% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Playoffs{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="bracket" %}
+<div class="grid side">
+  <div class="card">
+    {% if competition.playoffs %}
+      <h2>Playoff settings</h2>
+      <p class="muted">Playoffs are <b>on</b> for this league.</p>
+    {% elif season_complete %}
+      <h2>🏆 The regular season is done!</h2>
+      <p>How should {{ competition.name }} finish? Hold playoffs seeded from the standings, or let the final standings decide the winner.</p>
+    {% else %}
+      <h2>End-of-season playoffs</h2>
+      <p class="muted">Optional. After the last week, the top teams in each division play an elimination bracket seeded from the standings. You can turn this on now or when the season ends.</p>
+    {% endif %}
+
+    <form method="post" class="form" style="margin-top:1rem">{% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="form-grid">
+        <div>{{ form.advance_count.label_tag }}<span class="helptext">e.g. 4 = semifinals and a final</span>{{ form.advance_count }}{{ form.advance_count.errors }}</div>
+        <div>{{ form.bracket_format.label_tag }}<span class="helptext">Single game, or best 2 out of 3</span>{{ form.bracket_format }}</div>
+      </div>
+      <div>{{ form.playoff_night }} {{ form.playoff_night.label_tag }}
+        <span class="helptext">On: a separate playoff night one week after the last week. Off: playoff games are played right after the last week's games.</span></div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem">
+        <button class="btn primary" name="action" value="enable">{% if competition.playoffs %}Save playoff settings{% else %}Add playoffs{% endif %}</button>
+        {% if not competition.playoffs %}
+          <button class="btn" name="action" value="decline" formnovalidate>No playoffs, the standings decide</button>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if competition.playoffs %}
+      <form method="post" style="margin-top:1.5rem"
+            data-confirm="Turn playoffs off?{% if has_bracket_games %} All playoff games and their scores will be deleted.{% endif %}">
+        {% csrf_token %}<button class="btn danger small" name="action" value="disable">Turn playoffs off</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3>How playoffs work</h3>
+    <ol style="padding-left:1.1rem;margin:0" class="muted">
+      <li>Finish the regular season and enter all scores.</li>
+      <li>Open the <b>Playoffs</b> tab and click <b>Create all brackets</b>.</li>
+      <li>Seeds come from the standings: 1st plays the lowest seed. Top seeds get a bye if the numbers don't divide evenly.</li>
+      <li>Enter playoff scores like any game. Winners move on automatically until there's a champion.</li>
+    </ol>
+    <p class="muted" style="margin-top:.75rem">Scramble divisions have no fixed teams, so their final standings decide the winner.</p>
+  </div>
+</div>
+{% endblock %}

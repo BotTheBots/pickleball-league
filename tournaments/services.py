@@ -34,6 +34,8 @@ def total_rounds(division):
 @transaction.atomic
 def generate_bracket(division):
     comp = division.competition
+    if not comp.has_bracket:
+        raise BracketError("Playoffs are turned off for this league. Turn them on first.")
     if division.is_scramble:
         raise BracketError("Scramble divisions have no fixed teams, so they can't have a bracket.")
     standings = division_standings(division)

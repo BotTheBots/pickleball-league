@@ -7,7 +7,7 @@
     <div class="card">
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
         <span class="badge kind-{{ game.division.kind }}">{{ game.division }}</span>
-        {% if game.stage == 'bracket' %}<span class="badge">Bracket · {{ competition.get_bracket_format_display }}</span>{% endif %}
+        {% if game.stage == 'bracket' %}<span class="badge">{{ competition.bracket_label }} · {{ competition.get_bracket_format_display }}</span>{% endif %}
         <span class="badge status-{{ game.status }}">{{ game.get_status_display }}</span>
       </div>
       <p class="muted" style="margin:.6rem 0 1rem">{{ game.session }} · {{ game.start_time|time:"g:i A" }} · Court {{ game.court }}</p>
@@ -92,7 +92,7 @@
     {% endif %}
     <div class="card"><h3>Scoring</h3>
       {% if game.stage == 'rr' %}<p class="muted">4 rounds to 11. W/L counts rounds won; points add up across rounds (max 44).</p>
-      {% else %}<p class="muted">{{ competition.get_bracket_format_display }}. The winner moves on in the bracket automatically.</p>{% endif %}
+      {% else %}<p class="muted">{{ competition.get_bracket_format_display }}. The winner moves on automatically.</p>{% endif %}
     </div>
   </div>
 </div>
