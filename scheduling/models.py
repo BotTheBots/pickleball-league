@@ -1,0 +1,107 @@
+import datetime
+
+from django.db import models
+
+from leagues.models import Competition, Division, Player, Team
+
+
+class Session(models.Model):
+    """One league night (one per week)."""
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="sessions")
+    number = models.PositiveSmallIntegerField()
+    date = models.DateField()
+
+    class Meta:
+        ordering = ["number"]
+        unique_together = [("competition", "number")]
+
+    def __str__(self):
+        return f"Week {self.number} · {self.date:%a %b %d}"
+
+    def slot_time(self, slot):
+        start = datetime.datetime.combine(self.date, self.competition.start_time)
+        return (start + datetime.timedelta(minutes=slot * self.competition.game_minutes)).time()
+
+
+class Game(models.Model):
+    ROUND_ROBIN, BRACKET = "rr", "bracket"
+    STAGE_CHOICES = [(ROUND_ROBIN, "Round robin"), (BRACKET, "Bracket")]
+
+    SCHEDULED, PENDING, DISPUTED, FINAL = "scheduled", "pending", "disputed", "final"
+    STATUS_CHOICES = [(SCHEDULED, "Scheduled"), (PENDING, "Awaiting confirmation"),
+                      (DISPUTED, "Disputed"), (FINAL, "Final")]
+
+    division = models.ForeignKey(Division, on_delete=models.CASCADE, related_name="games")
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="games")
+    slot = models.PositiveSmallIntegerField(help_text="0 = first time slot of the night")
+    court = models.PositiveSmallIntegerField()
+    stage = models.CharField(max_length=10, choices=STAGE_CHOICES, default=ROUND_ROBIN)
+
+    # Fixed-team divisions fill team_a/team_b. Every game also stores the four players,
+    # which is how scramble games (new partners each game) are represented.
+    team_a = models.ForeignKey(Team, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    team_b = models.ForeignKey(Team, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    a1 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    a2 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    b1 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    b2 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    rounds_count = models.PositiveSmallIntegerField(default=4)
+    scores = models.JSONField(default=list, blank=True, help_text="[[a, b], ...] one pair per round")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=SCHEDULED)
+
+    class Meta:
+        ordering = ["session__number", "slot", "court"]
+
+    def __str__(self):
+        return f"{self.side_label('A')} vs {self.side_label('B')}"
+
+    # ---- helpers -------------------------------------------------------
+    def side_players(self, side):
+        ps = [self.a1, self.a2] if side == "A" else [self.b1, self.b2]
+        return [p for p in ps if p]
+
+    def side_label(self, side):
+        team = self.team_a if side == "A" else self.team_b
+        names = " & ".join(p.name for p in self.side_players(side))
+        if team:
+            return team.name
+        return names or "TBD"
+
+    def side_names(self, side):
+        return " & ".join(p.name for p in self.side_players(side))
+
+    def side_of(self, player):
+        if player.pk in (self.a1_id, self.a2_id):
+            return "A"
+        if player.pk in (self.b1_id, self.b2_id):
+            return "B"
+        return None
+
+    @property
+    def start_time(self):
+        return self.session.slot_time(self.slot)
+
+    @property
+    def rounds_won(self):
+        a = sum(1 for x, y in self.scores if x > y)
+        b = sum(1 for x, y in self.scores if y > x)
+        return a, b
+
+    @property
+    def points(self):
+        return sum(x for x, _ in self.scores), sum(y for _, y in self.scores)
+
+    @property
+    def winner_side(self):
+        """Side with more rounds won; points break a 2-2 tie."""
+        if self.status != self.FINAL or not self.scores:
+            return None
+        a, b = self.rounds_won
+        if a == b:
+            a, b = self.points
+        return "A" if a > b else "B" if b > a else None
+
+    @property
+    def score_summary(self):
+        return "  ".join(f"{x}-{y}" for x, y in self.scores)

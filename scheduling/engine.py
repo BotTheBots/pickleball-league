@@ -1,0 +1,322 @@
+"""The scheduling engine.
+
+Building a schedule happens in three steps:
+
+1. **Matchups**: fixed-team divisions use a round-robin "circle" rotation that continues
+   from week to week, so opponents change while teams stay the same. An odd team count adds
+   a dummy opponent, which spreads byes evenly. Scramble divisions draw new foursomes every
+   game and pick partners each player has played with least.
+2. **Availability**: a team sits out a week if one of its players marked that week
+   unavailable. A scramble player who is away simply isn't drawn that week.
+3. **Court packing**: each week the games of every division share the courts. Time slot by
+   time slot, divisions take turns claiming courts until they hit their court cap, the
+   courts run out, or every remaining game involves someone already playing in that slot.
+   Nobody plays twice in one slot and no court is double-booked. Games that don't fit wait
+   for the next slot, so every team still plays.
+
+`build_plan()` is a dry run that changes nothing, which is what the preview page uses.
+`save_plan()` writes the result to the database.
+"""
+import datetime
+import itertools
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+
+from django.db import transaction
+
+from leagues.services import effective_caps
+
+from .models import Game, Session
+
+MAX_SLOTS = 200
+
+
+@dataclass
+class PlannedGame:
+    division_id: int
+    a: tuple  # player ids
+    b: tuple
+    team_a_id: int | None = None
+    team_b_id: int | None = None
+    slot: int | None = None
+    court: int | None = None
+
+    @property
+    def player_ids(self):
+        return set(self.a) | set(self.b)
+
+
+@dataclass
+class SessionPlan:
+    session: Session
+    games: list = field(default_factory=list)
+    slots_used: int = 0
+    finish: datetime.time | None = None
+    fits: bool = True
+    sitting_out: dict = field(default_factory=dict)  # division_id -> [names]
+
+
+@dataclass
+class Plan:
+    sessions: list
+    caps: dict
+    warnings: list
+    games_per_unit: dict  # division_id -> {team/player name: games in season}
+    seed: int
+
+    @property
+    def all_fit(self):
+        return all(s.fits for s in self.sessions)
+
+    @property
+    def total_games(self):
+        return sum(len(s.games) for s in self.sessions)
+
+
+# ---------------------------------------------------------------- matchups
+def circle_round(items, k):
+    """Pairs for round k of a round robin (circle method). `items` has an even length."""
+    n = len(items)
+    rot = k % (n - 1)
+    fixed, rest = items[0], items[1:]
+    rest = rest[rot:] + rest[:rot]
+    order = [fixed] + rest
+    return [(order[i], order[n - 1 - i]) for i in range(n // 2)]
+
+
+def fixed_team_games(division, teams, sessions, unavailable):
+    """Return {session.pk: [PlannedGame]} and {session.pk: [teams sitting out]}."""
+    out, sitting = {}, {}
+    if len(teams) < 2:
+        return out, sitting
+    items = list(teams) + ([None] if len(teams) % 2 else [])
+    per = division.games_per_session
+    for s_idx, session in enumerate(sessions):
+        away = unavailable.get(session.pk, set())
+        out_teams = {t.pk for t in teams if any(p.pk in away for p in t.members)}
+        games = []
+        for r in range(s_idx * per, s_idx * per + per):
+            for t1, t2 in circle_round(items, r):
+                if t1 is None or t2 is None or t1.pk in out_teams or t2.pk in out_teams:
+                    continue
+                if r % 2:
+                    t1, t2 = t2, t1  # alternate sides for variety
+                games.append(PlannedGame(division.pk,
+                                         tuple(p.pk for p in t1.members),
+                                         tuple(p.pk for p in t2.members),
+                                         t1.pk, t2.pk))
+        out[session.pk] = games
+        sitting[session.pk] = [t.name for t in teams if t.pk in out_teams]
+    return out, sitting
+
+
+def best_split(four, partner_count, opp_count):
+    """Split four players into two pairs, preferring the fewest repeat partners and opponents."""
+    a, b, c, d = four
+    options = [((a, b), (c, d)), ((a, c), (b, d)), ((a, d), (b, c))]
+
+    def cost(opt):
+        (p, q), (r, s) = opt
+        partner = partner_count[frozenset((p, q))] + partner_count[frozenset((r, s))]
+        opp = sum(opp_count[frozenset((x, y))] for x in (p, q) for y in (r, s))
+        return partner * 10 + opp
+
+    return min(options, key=cost)
+
+
+def scramble_games(division, players, sessions, unavailable, rng):
+    """New random partners every game. Each available player gets `games_per_session` games."""
+    out, sitting = {}, {}
+    partner_count, opp_count = Counter(), Counter()
+    per = division.games_per_session
+    for session in sessions:
+        away = unavailable.get(session.pk, set())
+        here = [p.pk for p in players if p.pk not in away]
+        sitting[session.pk] = [p.name for p in players if p.pk in away]
+        games = []
+        if len(here) < 4:
+            out[session.pk] = games
+            continue
+        played = Counter({pk: 0 for pk in here})
+        for _ in range(per * 4):  # safety bound
+            needing = [pk for pk in here if played[pk] < per]
+            if not needing:
+                break
+            n_games = min(len(here) // 4, max(1, -(-len(needing) // 4)))
+            pool = sorted(here, key=lambda pk: (played[pk], rng.random()))[: n_games * 4]
+            rng.shuffle(pool)
+            # Group players so that people who've partnered a lot aren't grouped together.
+            for g in range(n_games):
+                four = pool[g * 4:(g + 1) * 4]
+                (p, q), (r, s) = best_split(four, partner_count, opp_count)
+                games.append(PlannedGame(division.pk, (p, q), (r, s)))
+                partner_count[frozenset((p, q))] += 1
+                partner_count[frozenset((r, s))] += 1
+                for x, y in itertools.product((p, q), (r, s)):
+                    opp_count[frozenset((x, y))] += 1
+                for pk in four:
+                    played[pk] += 1
+        out[session.pk] = games
+    return out, sitting
+
+
+# ---------------------------------------------------------------- court packing
+def preferred_courts(divisions, caps, num_courts):
+    """Give each division its own block of courts (e.g. Men 1-3, Women 4-5, ...)."""
+    prefs, start = {}, 0
+    for d in divisions:
+        cap = caps[d.pk]
+        prefs[d.pk] = [((start + i) % num_courts) + 1 for i in range(cap)]
+        start += cap
+    return prefs
+
+
+def pack_session(games_by_div, division_order, caps, prefs, num_courts):
+    """Assign slot and court to every game. Returns the number of slots used."""
+    queues = {d: list(games_by_div.get(d, [])) for d in division_order}
+    slot = 0
+    while any(queues.values()) and slot < MAX_SLOTS:
+        busy, free = set(), set(range(1, num_courts + 1))
+        used = Counter()
+        # Rotate who picks first each slot so no division always waits.
+        order = division_order[slot % len(division_order):] + division_order[:slot % len(division_order)]
+        progress = True
+        while progress and free:
+            progress = False
+            for d in order:
+                if not free or used[d] >= caps[d] or not queues[d]:
+                    continue
+                for i, g in enumerate(queues[d]):
+                    if not (g.player_ids & busy):
+                        court = next((c for c in prefs[d] if c in free), min(free))
+                        g.slot, g.court = slot, court
+                        free.discard(court)
+                        busy |= g.player_ids
+                        used[d] += 1
+                        queues[d].pop(i)
+                        progress = True
+                        break
+        slot += 1
+    return slot
+
+
+# ---------------------------------------------------------------- public API
+class _TeamView:
+    def __init__(self, team):
+        self.pk, self.name = team.pk, team.name
+        self.members = list(team.players.all())
+
+
+def build_plan(competition, seed=None):
+    """Dry-run the whole season's schedule. Nothing is saved."""
+    if seed is None:
+        seed = random.randint(1, 999_999)
+    rng = random.Random(seed)
+    competition.sync_sessions()
+    sessions = list(competition.sessions.all())
+    divisions = list(competition.divisions.prefetch_related("players", "teams__players"))
+    caps = effective_caps(competition)
+    prefs = preferred_courts(divisions, caps, competition.num_courts)
+    warnings, games_per_unit = [], {}
+
+    # Unavailability: session.pk -> set(player ids)
+    unavailable = {}
+    for s in sessions:
+        unavailable[s.pk] = set(s.unavailable_players.values_list("pk", flat=True))
+
+    per_div_games, per_div_sitting = {}, {}
+    for d in divisions:
+        if d.is_scramble:
+            players = list(d.players.all())
+            if len(players) < 4:
+                if players:
+                    warnings.append(f"{d}: needs at least 4 players for scramble (has {len(players)}).")
+                continue
+            games, sitting = scramble_games(d, players, sessions, unavailable, rng)
+        else:
+            teams = [_TeamView(t) for t in d.teams.all()]
+            unpaired = [p.name for p in d.players.all() if p.team_id is None]
+            if unpaired:
+                warnings.append(f"{d}: {', '.join(unpaired)} not on a team yet — generate teams first.")
+            if len(teams) < 2:
+                if d.players.exists():
+                    warnings.append(f"{d}: needs at least 2 teams to schedule games.")
+                continue
+            games, sitting = fixed_team_games(d, teams, sessions, unavailable)
+        per_div_games[d.pk] = games
+        per_div_sitting[d.pk] = sitting
+
+        # Season totals per team / player (for the fairness table)
+        names = {p.pk: p.name for p in d.players.all()}
+        team_names = {t.pk: t.name for t in d.teams.all()}
+        tally = Counter()
+        for g_list in games.values():
+            for g in g_list:
+                if d.is_scramble:
+                    for pk in g.player_ids:
+                        tally[names[pk]] += 1
+                else:
+                    tally[team_names[g.team_a_id]] += 1
+                    tally[team_names[g.team_b_id]] += 1
+        games_per_unit[d.pk] = dict(sorted(tally.items()))
+
+    order = [d.pk for d in divisions if d.pk in per_div_games]
+    session_plans = []
+    end_dt = datetime.datetime.combine(datetime.date.today(), competition.end_time)
+    for s in sessions:
+        sp = SessionPlan(session=s)
+        by_div = {d: per_div_games[d].get(s.pk, []) for d in order}
+        if order:
+            sp.slots_used = pack_session(by_div, order, caps, prefs, competition.num_courts)
+        for d in order:
+            sp.games.extend(by_div[d])
+            if per_div_sitting[d].get(s.pk):
+                sp.sitting_out[d] = per_div_sitting[d][s.pk]
+        sp.games.sort(key=lambda g: (g.slot, g.court))
+        start_dt = datetime.datetime.combine(datetime.date.today(), competition.start_time)
+        finish_dt = start_dt + datetime.timedelta(minutes=sp.slots_used * competition.game_minutes)
+        sp.finish = finish_dt.time()
+        sp.fits = finish_dt <= end_dt
+        session_plans.append(sp)
+
+    return Plan(session_plans, caps, warnings, games_per_unit, seed)
+
+
+@transaction.atomic
+def save_plan(competition, plan):
+    """Replace the round-robin schedule with the plan. Bracket games are kept."""
+    Game.objects.filter(session__competition=competition, stage=Game.ROUND_ROBIN).delete()
+    rows = []
+    for sp in plan.sessions:
+        for g in sp.games:
+            rows.append(Game(
+                division_id=g.division_id, session=sp.session, slot=g.slot, court=g.court,
+                team_a_id=g.team_a_id, team_b_id=g.team_b_id,
+                a1_id=g.a[0], a2_id=g.a[1] if len(g.a) > 1 else None,
+                b1_id=g.b[0], b2_id=g.b[1] if len(g.b) > 1 else None,
+                rounds_count=4,
+            ))
+    Game.objects.bulk_create(rows)
+    return len(rows)
+
+
+def place_game(session, division, cap, min_slot=0, **game_fields):
+    """Put one extra game (e.g. a bracket match) in the earliest free slot and court."""
+    competition = session.competition
+    players = {game_fields.get(k) for k in ("a1_id", "a2_id", "b1_id", "b2_id")} - {None}
+    existing = list(session.games.all())
+    slot = min_slot
+    while slot < MAX_SLOTS:
+        in_slot = [g for g in existing if g.slot == slot]
+        courts_taken = {g.court for g in in_slot}
+        busy = set()
+        for g in in_slot:
+            busy |= {g.a1_id, g.a2_id, g.b1_id, g.b2_id}
+        div_used = sum(1 for g in in_slot if g.division_id == division.pk)
+        free = [c for c in range(1, competition.num_courts + 1) if c not in courts_taken]
+        if free and div_used < cap and not (players & busy):
+            return Game.objects.create(division=division, session=session, slot=slot,
+                                       court=free[0], **game_fields)
+        slot += 1
+    raise RuntimeError("No free court found")

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Organizer{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="muted">Hi, {{ user.first_name|default:user.username }} 👋</div><h1>Your competitions</h1></div>
+  <div class="actions"><a class="btn primary" href="{% url 'competition_create' %}">+ New league or tournament</a></div>
+</div>
+{% if attention %}<div class="callout" style="margin-bottom:1rem">⚠ {{ attention }} game{{ attention|pluralize }} waiting for confirmation or in dispute. Open a competition to review.</div>{% endif %}
+<div class="grid two">
+  {% for c in competitions %}
+    <a class="card div-card" href="{% url 'competition_detail' c.pk %}">
+      <div class="card-head"><h2>{{ c.name }}</h2><span class="badge right">{{ c.get_kind_display }}</span></div>
+      <p class="muted" style="margin:0">{{ c.location|default:"No location" }} · starts {{ c.start_date|date:"D, M j" }}{% if c.weeks > 1 %} · {{ c.weeks }} weeks{% endif %}</p>
+      <p style="margin:.5rem 0 0"><b>{{ c.n_divisions }}</b> division{{ c.n_divisions|pluralize }} · <b>{{ c.n_players }}</b> player{{ c.n_players|pluralize }}
+        {% if c.owner_id != user.id %} · <span class="badge">Co-admin</span>{% endif %}</p>
+    </a>
+  {% empty %}
+    <div class="card empty-state" style="grid-column:1/-1"><div class="icon">🏓</div>
+      <p>No competitions yet.</p><a class="btn primary" href="{% url 'competition_create' %}">Create your first league</a></div>
+  {% endfor %}
+</div>
+{% endblock %}

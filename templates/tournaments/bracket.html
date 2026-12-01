@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Bracket{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="bracket" %}
+<p class="muted">Top {{ competition.advance_count }} from each round robin advance · {{ competition.get_bracket_format_display }}</p>
+{% for s in sections %}
+<div class="card" style="margin-bottom:1rem">
+  <div class="card-head">
+    <span class="dot bg-{{ s.division.kind }}"></span><h2>{{ s.division }}</h2>
+    {% if s.champion %}<span class="champion right">🏆 {{ s.champion.name }}</span>{% endif %}
+    {% if is_admin %}
+      <form class="right" method="post" action="{% url 'bracket_generate' s.division.pk %}"
+            data-confirm="{% if s.rr_left %}{{ s.rr_left }} round-robin game(s) still have no final score. {% endif %}{% if s.rounds %}This replaces the existing bracket. {% endif %}Seed the bracket from the current standings?">
+        {% csrf_token %}<button class="btn small {% if not s.rounds %}primary{% endif %}">{% if s.rounds %}Re-seed{% else %}Create bracket{% endif %}</button></form>
+    {% endif %}
+  </div>
+  {% if s.rounds %}
+    <div class="bracket">
+      {% for name, matches in s.rounds %}
+        <div class="round"><h4>{{ name }}</h4>
+          {% for m in matches %}
+            {% if m.game %}<a class="match" href="{% url 'game_detail' m.game.pk %}">{% else %}<div class="match">{% endif %}
+              <div class="slot{% if m.winner and m.winner_id == m.team_a_id %} win{% endif %}"><span class="seed">{{ m.seed_a|default:"" }}</span>{{ m.team_a.name|default:"—" }}</div>
+              <div class="slot{% if m.winner and m.winner_id == m.team_b_id %} win{% endif %}"><span class="seed">{{ m.seed_b|default:"" }}</span>{% if m.is_bye and not m.team_b %}<span class="muted">bye</span>{% else %}{{ m.team_b.name|default:"—" }}{% endif %}</div>
+              {% if m.game %}<div class="meta">{{ m.game.start_time|time:"g:i A" }} · Court {{ m.game.court }}{% if m.game.scores %} · {{ m.game.score_summary }}{% endif %}</div>{% endif %}
+            {% if m.game %}</a>{% else %}</div>{% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">The bracket is created from the round-robin standings{% if s.rr_left %} — {{ s.rr_left }} round-robin game{{ s.rr_left|pluralize }} still to finish{% endif %}.</p>
+  {% endif %}
+</div>
+{% empty %}
+<div class="card empty-state">No team divisions. Scramble divisions don't have brackets.</div>
+{% endfor %}
+{% endblock %}

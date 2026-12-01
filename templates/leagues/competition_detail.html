@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ competition.name }}{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+
+<ol class="steps">
+  {% for label, done in steps %}<li class="{% if done %}done{% endif %}">{{ label }}</li>{% endfor %}
+</ol>
+
+{% if attention %}
+  <div class="callout" style="margin-bottom:1rem">⚠ {{ attention }} score{{ attention|pluralize }} waiting for confirmation or disputed. <a href="{% url 'review' competition.pk %}"><b>Review now →</b></a></div>
+{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Divisions</h2>
+        <div class="right" style="display:flex;gap:.4rem;flex-wrap:wrap">
+          <a class="btn small" href="{% url 'roster' competition.pk %}">+ Paste roster</a>
+          <a class="btn small" href="{% url 'courts' competition.pk %}">Courts</a>
+        </div></div>
+      {% for d in divisions %}
+        <a class="card div-card kind-{{ d.kind }}" style="margin-top:.6rem;padding:.8rem 1rem" href="{% url 'division_detail' d.pk %}">
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <span class="badge kind-{{ d.kind }}">{{ d.get_kind_display }}</span>
+            {% level_dots d.level %} <b>{{ d.get_level_display }}</b>
+            <span class="code" style="margin-left:auto" title="Player join code">{{ d.join_code }}</span>
+          </div>
+          <div class="muted" style="font-size:.88rem;margin-top:.35rem">
+            {{ d.n_players }} player{{ d.n_players|pluralize }}
+            {% if not d.is_scramble %} · {{ d.n_teams }} team{{ d.n_teams|pluralize }}
+              {% if d.n_unpaired and d.n_players %} · <span style="color:var(--warn)">{{ d.n_unpaired }} without a team</span>{% endif %}
+            {% else %} · new partners every game{% endif %}
+            · {% if d.court_cap %}max {{ d.court_cap }} court{{ d.court_cap|pluralize }}{% else %}auto courts{% endif %}
+          </div>
+        </a>
+      {% empty %}
+        <p class="muted">No divisions yet. Pick them below, or paste a roster and they'll be created for you.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>Add levels &amp; divisions</h2>
+      <p class="muted">Each combination gets its own join code. Up to 12 per competition.</p>
+      <form method="post" action="{% url 'add_divisions' competition.pk %}">
+        {% csrf_token %}
+        <div class="combo-grid">
+          <div></div><div class="h">Men's</div><div class="h">Women's</div><div class="h">Mixed</div><div class="h">Scramble</div>
+          {% for lvl, label, kinds in grid %}
+            <div style="font-weight:600;font-size:.9rem">{{ label }}</div>
+            {% for kind, klabel, has in kinds %}
+              <label class="{% if has %}has{% endif %}" title="{{ label }} {{ klabel }}">
+                {% if has %}✓{% else %}<input type="checkbox" name="combo" value="{{ lvl }}:{{ kind }}">{% endif %}
+              </label>
+            {% endfor %}
+          {% endfor %}
+        </div>
+        <button class="btn primary" style="margin-top:.8rem">Add selected</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Schedule</h3>
+      {% if n_games %}<p><b>{{ n_games }}</b> games scheduled.</p>{% else %}<p class="muted">Not generated yet.</p>{% endif %}
+      <a class="btn primary block" href="{% url 'plan' competition.pk %}">{% if n_games %}Preview &amp; regenerate{% else %}Preview &amp; generate schedule{% endif %}</a>
+      {% if competition.is_tournament %}<a class="btn block" style="margin-top:.5rem" href="{% url 'bracket' competition.pk %}">Brackets</a>{% endif %}
+    </div>
+    <div class="card">
+      <h3>Spectator code</h3>
+      <p class="muted">Share with family &amp; friends — view only.</p>
+      <div style="display:flex;gap:1rem;align-items:center">
+        <img class="qr" src="{% url 'qr' competition.spectator_code %}" alt="QR code for spectator code">
+        <span class="code" style="font-size:1.2rem">{{ competition.spectator_code }}</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Settings</h3>
+      <dl class="kv">
+        <dt>Courts</dt><dd>{{ competition.num_courts }}</dd>
+        <dt>Game length</dt><dd>{{ competition.game_minutes }} min</dd>
+        <dt>Time zone</dt><dd>{{ competition.get_time_zone_display }}</dd>
+        <dt>Player scores</dt><dd>{% if competition.allow_player_scores %}Allowed (game day){% else %}Admins only{% endif %}</dd>
+        {% if competition.is_tournament %}<dt>Bracket</dt><dd>Top {{ competition.advance_count }} · {{ competition.get_bracket_format_display }}</dd>{% endif %}
+      </dl>
+      <div style="display:flex;gap:.4rem;margin-top:.75rem;flex-wrap:wrap">
+        <a class="btn small" href="{% url 'competition_edit' competition.pk %}">Edit settings</a>
+        <a class="btn small" href="{% url 'co_admins' competition.pk %}">Co-admins</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

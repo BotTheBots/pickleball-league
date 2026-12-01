@@ -1,0 +1,7 @@
+# Store text files with LF line endings in the repo; Git converts them for your OS on checkout.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,0 +1,18 @@
+<a class="game kind-{{ g.division.kind }}{% if g.mine %} mine{% endif %}" href="{% url 'game_detail' g.pk %}">
+  <div class="court-chip"><span>Court</span><b>{{ g.court }}</b></div>
+  <div class="matchup">
+    <div class="side{% if g.winner_side == 'A' %} won{% endif %}">{{ g|side:"A" }}</div>
+    {% if g.team_a %}<div class="members">{{ g|names:"A" }}</div>{% endif %}
+    <div class="vs">vs</div>
+    <div class="side{% if g.winner_side == 'B' %} won{% endif %}">{{ g|side:"B" }}</div>
+    {% if g.team_b %}<div class="members">{{ g|names:"B" }}</div>{% endif %}
+    {% if show_division %}<div style="margin-top:.3rem"><span class="badge kind-{{ g.division.kind }}">{{ g.division }}</span>{% if g.stage == 'bracket' %} <span class="badge">Bracket</span>{% endif %}</div>{% endif %}
+  </div>
+  <div class="score">
+    {% if g.scores %}
+      <span class="big">{{ g.rounds_won.0 }}–{{ g.rounds_won.1 }}</span>
+      <span class="muted">{{ g.score_summary }}</span>
+    {% endif %}
+    {% if g.status != 'scheduled' %}<div><span class="badge status-{{ g.status }}">{{ g.get_status_display }}</span></div>{% endif %}
+  </div>
+</a>

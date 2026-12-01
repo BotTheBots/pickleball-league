@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Organizer sign up{% endblock %}
+{% block content %}
+<div class="card" style="max-width:460px;margin:2rem auto">
+  <h1>Create an organizer account</h1>
+  <p class="muted">For admins and co-admins who run leagues.</p>
+  <form method="post" class="form">{% csrf_token %}
+    {{ form.as_div }}
+    <button class="btn primary block">Sign up</button>
+  </form>
+  <p style="margin-top:1rem;text-align:center">Already have one? <a href="{% url 'login' %}">Log in</a></p>
+</div>
+{% endblock %}

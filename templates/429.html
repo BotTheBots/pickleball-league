@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Too many attempts{% endblock %}
+{% block content %}
+<div class="card empty-state" style="max-width:520px;margin:2rem auto">
+  <div class="icon">⏳</div>
+  <h1>Too many attempts</h1>
+  <p>Too many wrong codes or passwords from this connection. Please wait 15 minutes and try again.</p>
+  <a class="btn primary" href="/">Back to home</a>
+</div>
+{% endblock %}

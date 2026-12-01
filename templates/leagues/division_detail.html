@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ division }}{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<p><a href="{% url 'competition_detail' competition.pk %}">← All divisions</a></p>
+<div class="page-head">
+  <div><span class="badge kind-{{ division.kind }}">{{ division.get_kind_display }}</span>
+    <h1 style="margin-top:.3rem">{% level_dots division.level %} {{ division }}</h1>
+    <p class="muted" style="margin:0">{{ division.rules }}</p></div>
+</div>
+
+<div class="grid side">
+  <div class="stack">
+    {% if not division.is_scramble %}
+    <div class="card">
+      <div class="card-head"><h2>Teams</h2>
+        <form class="right" method="post" action="{% url 'teams_generate' division.pk %}"
+              data-confirm="{% if has_scores %}Games in this division already have scores. {% endif %}Re-generating replaces all teams and removes their scheduled games. Continue?">
+          {% csrf_token %}<button class="btn small primary">⚄ {% if teams %}Re-generate{% else %}Generate{% endif %} teams</button></form></div>
+      {% if division.kind == 'mixed' %}<p class="muted" style="font-size:.88rem">Each team gets one man and one woman.</p>{% endif %}
+      {% for t in teams %}
+        <a class="team-chip" href="{% url 'team_edit' division.pk t.pk %}"><b>{{ t.name }}</b> <span class="muted">· {{ t.member_names|default:"empty" }}</span> ✎</a>
+      {% empty %}<p class="muted">No teams yet. Add players, then generate teams. Teams stay the same for the whole season.</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card flush">
+      <div class="card-head" style="padding:1rem 1rem .25rem"><h2>Players ({{ players|length }})</h2></div>
+      <div class="table-wrap"><table>
+        <tr><th>Name</th>{% if not division.is_scramble %}<th>Team</th>{% endif %}<th>Joined</th><th></th></tr>
+        {% for p in players %}
+          <tr>
+            <td><b>{{ p.name }}</b> <span class="muted">{{ p.gender }}</span></td>
+            {% if not division.is_scramble %}<td>{{ p.team.name|default:"—" }}</td>{% endif %}
+            <td>{% if p.claimed %}<span class="badge status-final">Claimed</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td class="num" style="white-space:nowrap">
+              {% if p.claimed %}<form class="inline" method="post" action="{% url 'player_release' division.pk p.pk %}">{% csrf_token %}<button class="btn small" title="Let them pick their name again, e.g. on a new phone">Release name</button></form>{% endif %}
+              <form class="inline" method="post" action="{% url 'player_delete' division.pk p.pk %}" data-confirm="Remove {{ p.name }}?">{% csrf_token %}<button class="btn small danger">✕</button></form>
+            </td>
+          </tr>
+        {% empty %}<tr><td colspan="4" class="muted">No players yet.</td></tr>{% endfor %}
+      </table></div>
+      <form method="post" class="form" style="padding:1rem;border-top:1px solid var(--line);display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
+        {% csrf_token %}
+        <div style="flex:2;min-width:160px;margin:0">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+        <div style="flex:1;min-width:110px;margin:0">{{ form.gender.label_tag }}{{ form.gender }}{{ form.gender.errors }}</div>
+        <button class="btn primary">Add player</button>
+      </form>
+    </div>
+
+    {% if players and sessions %}
+    <div class="card">
+      <h2>Availability</h2>
+      <p class="muted">Tick the weeks a player <b>can't</b> make. {% if division.is_scramble %}They just won't be drawn that week.{% else %}Their team sits out that week.{% endif %}</p>
+      <form method="post" action="{% url 'availability' division.pk %}">{% csrf_token %}
+        <div class="table-wrap"><table>
+          <tr><th>Player</th>{% for s in sessions %}<th style="text-align:center">Wk {{ s.number }}<br><span style="font-weight:400;text-transform:none">{{ s.date|date:"M j" }}</span></th>{% endfor %}</tr>
+          {% for p in players %}
+            <tr><td>{{ p.name }}</td>
+              {% for s, away in p.availability %}
+                <td style="text-align:center"><input type="checkbox" style="width:20px;height:20px;accent-color:var(--danger)" name="away_{{ p.pk }}_{{ s.pk }}" {% if away %}checked{% endif %} aria-label="{{ p.name }} away week {{ s.number }}"></td>
+              {% endfor %}</tr>
+          {% endfor %}
+        </table></div>
+        <button class="btn primary" style="margin-top:.75rem">Save availability</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card" style="text-align:center">
+      <h3>Player join code</h3>
+      <img class="qr" src="{% url 'qr' division.join_code %}" alt="QR code to join {{ division }}" style="width:200px;height:200px">
+      <p class="code" style="font-size:1.5rem;display:inline-block;margin-top:.5rem">{{ division.join_code }}</p>
+      <p class="muted" style="font-size:.85rem">Players scan or type this code, then tap their name.</p>
+    </div>
+    <div class="card">
+      <h3>Settings</h3>
+      <dl class="kv">
+        <dt>Court cap</dt><dd>{% if division.court_cap %}{{ division.court_cap }}{% else %}Auto{% endif %}</dd>
+        <dt>Games / week</dt><dd>{{ division.games_per_session }}</dd>
+      </dl>
+      <a class="btn small" style="margin-top:.6rem" href="{% url 'courts' competition.pk %}">Change</a>
+    </div>
+    <form method="post" action="{% url 'division_delete' division.pk %}" data-confirm="Delete this division, its players, teams and games?">{% csrf_token %}
+      <button class="btn danger small">Delete division</button></form>
+  </div>
+</div>
+{% endblock %}

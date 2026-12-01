@@ -1,0 +1,201 @@
+import datetime
+import secrets
+import zoneinfo
+
+from django.conf import settings
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+
+# Letters/digits that are hard to confuse when read aloud or typed on a phone.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def generate_code(length=6):
+    """Return a code that is unique across division join codes and spectator codes."""
+    while True:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
+        if not Division.objects.filter(join_code=code).exists() and \
+                not Competition.objects.filter(spectator_code=code).exists():
+            return code
+
+
+TIME_ZONE_CHOICES = [
+    ("America/Chicago", "Central (most of Texas)"),
+    ("America/Denver", "Mountain (El Paso)"),
+    ("America/New_York", "Eastern"),
+    ("America/Phoenix", "Arizona"),
+    ("America/Los_Angeles", "Pacific"),
+    ("America/Anchorage", "Alaska"),
+    ("Pacific/Honolulu", "Hawaii"),
+]
+
+
+class Competition(models.Model):
+    LEAGUE = "league"
+    TOURNAMENT = "tournament"
+    KIND_CHOICES = [(LEAGUE, "League"), (TOURNAMENT, "Tournament")]
+
+    BO1 = 1
+    BO3 = 3
+    BRACKET_CHOICES = [(BO1, "Single game"), (BO3, "Best 2 out of 3")]
+
+    name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=LEAGUE)
+    location = models.CharField(max_length=200, blank=True)
+    start_date = models.DateField()
+    weeks = models.PositiveSmallIntegerField(
+        default=4, help_text="Number of weekly sessions (1 for a one-day tournament).")
+    start_time = models.TimeField(default=datetime.time(18, 0))
+    end_time = models.TimeField(default=datetime.time(21, 0))
+    game_minutes = models.PositiveSmallIntegerField(
+        default=30, help_text="How long one time slot lasts (a full 4-round game).")
+    num_courts = models.PositiveSmallIntegerField(default=8)
+    time_zone = models.CharField(
+        max_length=40, choices=TIME_ZONE_CHOICES, default="America/Chicago",
+        help_text="Decides when game day starts and ends for player score entry.")
+    notes = models.TextField(blank=True, help_text="Rules or info shown to players and spectators.")
+
+    allow_player_scores = models.BooleanField(
+        default=False,
+        help_text="Let players enter scores on game day (an opponent must confirm).")
+
+    # Tournament settings
+    advance_count = models.PositiveSmallIntegerField(
+        default=4, help_text="How many teams per division advance to the bracket.")
+    bracket_format = models.PositiveSmallIntegerField(choices=BRACKET_CHOICES, default=BO1)
+
+    spectator_code = models.CharField(max_length=8, unique=True, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                              related_name="owned_competitions")
+    co_admins = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True,
+                                       related_name="co_admin_competitions")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.spectator_code:
+            self.spectator_code = generate_code()
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("competition_detail", args=[self.pk])
+
+    @property
+    def is_tournament(self):
+        return self.kind == self.TOURNAMENT
+
+    def today(self):
+        """Today's date where the league plays."""
+        return timezone.localdate(timezone=zoneinfo.ZoneInfo(self.time_zone))
+
+    def is_admin(self, user):
+        """Admins and co-admins have exactly the same rights."""
+        if not user.is_authenticated:
+            return False
+        return self.owner_id == user.id or self.co_admins.filter(pk=user.pk).exists()
+
+    def session_dates(self):
+        return [self.start_date + datetime.timedelta(weeks=i) for i in range(self.weeks)]
+
+    def sync_sessions(self):
+        """Make sure there is one Session row per week."""
+        from scheduling.models import Session
+        for i, d in enumerate(self.session_dates(), start=1):
+            Session.objects.update_or_create(competition=self, number=i, defaults={"date": d})
+        Session.objects.filter(competition=self, number__gt=self.weeks).delete()
+
+
+class Division(models.Model):
+    BEGINNER, INTERMEDIATE, ADVANCED = "beginner", "intermediate", "advanced"
+    LEVEL_CHOICES = [(BEGINNER, "Beginner"), (INTERMEDIATE, "Intermediate"), (ADVANCED, "Advanced")]
+
+    MENS, WOMENS, MIXED, SCRAMBLE = "mens", "womens", "mixed", "scramble"
+    KIND_CHOICES = [(MENS, "Men's"), (WOMENS, "Women's"), (MIXED, "Mixed"), (SCRAMBLE, "Scramble")]
+
+    RULES = {
+        MENS: "Teams of two men. Teams stay the same for the whole season.",
+        WOMENS: "Teams of two women. Teams stay the same for the whole season.",
+        MIXED: "Each team is one man and one woman. Teams stay the same for the whole season.",
+        SCRAMBLE: "No fixed teams: you get a new random partner every game. "
+                  "Standings are individual.",
+    }
+
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="divisions")
+    level = models.CharField(max_length=20, choices=LEVEL_CHOICES)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    join_code = models.CharField(max_length=8, unique=True, editable=False)
+    court_cap = models.PositiveSmallIntegerField(
+        default=0, help_text="Max courts this division may use at once (0 = let the app decide).")
+    games_per_session = models.PositiveSmallIntegerField(
+        default=3, help_text="Games each team (or scramble player) plays per session.")
+
+    class Meta:
+        unique_together = [("competition", "level", "kind")]
+        ordering = ["level", "kind"]
+
+    def __str__(self):
+        return f"{self.get_level_display()} {self.get_kind_display()}"
+
+    def save(self, *args, **kwargs):
+        if not self.join_code:
+            self.join_code = generate_code()
+        super().save(*args, **kwargs)
+
+    @property
+    def is_scramble(self):
+        return self.kind == self.SCRAMBLE
+
+    @property
+    def rules(self):
+        return self.RULES[self.kind]
+
+    @property
+    def level_order(self):
+        return [c[0] for c in self.LEVEL_CHOICES].index(self.level)
+
+    def allowed_gender(self):
+        return {self.MENS: "M", self.WOMENS: "F"}.get(self.kind)
+
+
+class Team(models.Model):
+    division = models.ForeignKey(Division, on_delete=models.CASCADE, related_name="teams")
+    name = models.CharField(max_length=80)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def member_names(self):
+        return " & ".join(p.name for p in self.players.all())
+
+
+class Player(models.Model):
+    GENDER_CHOICES = [("M", "Male"), ("F", "Female")]
+
+    division = models.ForeignKey(Division, on_delete=models.CASCADE, related_name="players")
+    name = models.CharField(max_length=80)
+    gender = models.CharField(max_length=1, choices=GENDER_CHOICES)
+    team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="players")
+    claimed = models.BooleanField(default=False)
+    # Secret stored on the device that claimed this name. Releasing the name clears it,
+    # which signs that device out.
+    claim_token = models.CharField(max_length=64, blank=True, editable=False)
+    unavailable_sessions = models.ManyToManyField("scheduling.Session", blank=True,
+                                                  related_name="unavailable_players")
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = [("division", "name")]
+
+    def __str__(self):
+        return self.name

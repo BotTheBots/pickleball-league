@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Court board{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="board" %}
+<div class="pills">
+  {% for s in sessions %}<a href="?week={{ s.number }}" class="{% if s == current %}active{% endif %}">Wk {{ s.number }} · {{ s.date|date:"M j" }}</a>{% endfor %}
+</div>
+<div class="legend">
+  {% for k, label in kinds %}<span><i class="dot bg-{{ k }}"></i>{{ label }}</span>{% endfor %}
+  <span>Your games are outlined in yellow</span>
+</div>
+{% if grid %}
+<div class="table-wrap card" style="padding:.75rem">
+  <div class="board" style="grid-template-columns: 70px repeat({{ courts|length }}, minmax(110px, 1fr))">
+    <div class="cell head" style="background:transparent"></div>
+    {% for c in courts %}<div class="cell head">Court {{ c }}</div>{% endfor %}
+    {% for time, cells in grid %}
+      <div class="cell time">{{ time|time:"g:i A" }}</div>
+      {% for g in cells %}
+        {% if g %}
+          <a class="cell kind-{{ g.division.kind }}{% if g.mine %} mine{% endif %}" href="{% url 'game_detail' g.pk %}">
+            <div class="dv">{{ g.division }}{% if g.stage == 'bracket' %} · Bracket{% endif %}</div>
+            <div>{{ g|side:"A" }}</div><div class="muted">vs {{ g|side:"B" }}</div>
+            {% if g.status == 'final' %}<b>{{ g.rounds_won.0 }}–{{ g.rounds_won.1 }}</b>{% endif %}
+          </a>
+        {% else %}<div class="cell empty"></div>{% endif %}
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+  <div class="card empty-state"><div class="icon">🏟</div>No games scheduled for this week.</div>
+{% endif %}
+{% endblock %}

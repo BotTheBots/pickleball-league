@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Review scores{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<h2>Scores to review</h2>
+<div class="card flush">
+  {% for g in games %}
+    <div class="game kind-{{ g.division.kind }}" style="grid-template-columns:1fr auto">
+      <div>
+        <span class="badge status-{{ g.status }}">{{ g.get_status_display }}</span> <span class="badge kind-{{ g.division.kind }}">{{ g.division }}</span>
+        <div style="margin-top:.3rem"><b>{{ g|side:"A" }}</b> vs <b>{{ g|side:"B" }}</b> · <span class="muted">{{ g.session }}, court {{ g.court }}</span></div>
+        {% if g.report %}<div class="muted" style="font-size:.88rem">{% for a, b in g.report.scores %}{{ a }}–{{ b }} {% endfor %} · by {{ g.report.submitter_name }}{% if g.report.dispute_note %} · “{{ g.report.dispute_note }}”{% endif %}</div>{% endif %}
+      </div>
+      <div style="display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end">
+        {% if g.report %}
+        <form method="post" action="{% url 'game_admin_action' g.pk %}">{% csrf_token %}
+          <input type="hidden" name="report" value="{{ g.report.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
+          <button class="btn small primary" name="action" value="accept">Accept</button></form>
+        {% endif %}
+        <a class="btn small" href="{% url 'game_detail' g.pk %}">Edit score</a>
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty-state"><div class="icon">✅</div>All caught up. No pending or disputed scores.</div>
+  {% endfor %}
+</div>
+{% endblock %}

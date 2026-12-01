@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Co-admins{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<div class="card" style="max-width:640px">
+  <h2>Admins</h2>
+  <p class="muted">Co-admins have exactly the same rights as you. They need their own organizer account first.</p>
+  <table>
+    <tr><td><b>{{ competition.owner|display_name }}</b><br><span class="muted" style="font-size:.85rem">{{ competition.owner.email }}</span></td><td><span class="badge">Organizer</span></td><td></td></tr>
+    {% for u in competition.co_admins.all %}
+      <tr><td><b>{{ u|display_name }}</b><br><span class="muted" style="font-size:.85rem">{{ u.email }}</span></td><td><span class="badge">Co-admin</span></td>
+        <td class="num"><form method="post" class="inline">{% csrf_token %}<button class="btn danger small" name="remove" value="{{ u.pk }}">Remove</button></form></td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" class="form" style="margin-top:1rem;display:flex;gap:.5rem;align-items:flex-end">{% csrf_token %}
+    <div style="flex:1;margin:0"><label for="u">Add by email or username</label><input id="u" type="text" name="username" required></div>
+    <button class="btn primary">Add</button>
+  </form>
+</div>
+{% endblock %}

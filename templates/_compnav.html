@@ -1,0 +1,19 @@
+<div class="page-head">
+  <div>
+    <h1>{{ competition.name }}</h1>
+    <div class="muted">
+      {{ competition.get_kind_display }}{% if competition.location %} · {{ competition.location }}{% endif %}
+      · {{ competition.start_date|date:"M j" }}{% if competition.weeks > 1 %} · {{ competition.weeks }} weeks{% endif %}
+      · {{ competition.start_time|time:"g:i A" }}–{{ competition.end_time|time:"g:i A" }}
+    </div>
+  </div>
+  {% if role == "spectator" %}<div class="actions"><span class="badge">Spectator · view only</span></div>{% endif %}
+</div>
+<nav class="tabs">
+  <a href="{% url 'overview' competition.pk %}" class="{% if tab == 'overview' %}active{% endif %}">Overview</a>
+  <a href="{% url 'schedule' competition.pk %}" class="{% if tab == 'schedule' %}active{% endif %}">Schedule</a>
+  <a href="{% url 'board' competition.pk %}" class="{% if tab == 'board' %}active{% endif %}">Court board</a>
+  <a href="{% url 'standings' competition.pk %}" class="{% if tab == 'standings' %}active{% endif %}">Standings</a>
+  {% if competition.is_tournament %}<a href="{% url 'bracket' competition.pk %}" class="{% if tab == 'bracket' %}active{% endif %}">Bracket</a>{% endif %}
+  {% if role == "admin" %}<a href="{% url 'competition_detail' competition.pk %}" class="{% if tab == 'manage' %}active{% endif %}">⚙ Manage</a>{% endif %}
+</nav>

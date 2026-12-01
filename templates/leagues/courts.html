@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Courts{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<div class="grid side">
+  <div class="card">
+    <h2>Court split &amp; games per week</h2>
+    <p class="muted">The <b>court cap</b> is the most courts a division can use at the same time. A division with more teams than courts plays in waves, so everyone still plays. Leave it at 0 to use the suggestion.</p>
+    <form method="post" class="form">{% csrf_token %}
+      <div class="table-wrap"><table>
+        <tr><th>Division</th><th class="num">Suggested</th><th>Court cap</th><th>Games / week</th></tr>
+        {% for d, cap, games, sug in rows %}
+          <tr>
+            <td><span class="dot bg-{{ d.kind }}"></span> {{ d }}</td>
+            <td class="num">{{ sug }}</td>
+            <td style="width:110px">{{ cap }}{{ cap.errors }}</td>
+            <td style="width:110px">{{ games }}{{ games.errors }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="4" class="muted">Add divisions first.</td></tr>{% endfor %}
+      </table></div>
+      <div style="display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap">
+        <button class="btn primary">Save &amp; preview schedule</button>
+        <button class="btn" name="use_suggested" value="1">Use suggested split</button>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h3>How the suggestion works</h3>
+    <p class="muted">Each division could fill <i>teams ÷ 2</i> courts at once (scramble: <i>players ÷ 4</i>). If everything fits in your {{ competition.num_courts }} courts, every division gets what it needs. If not, courts are shared out in proportion to size, with at least one each.</p>
+    <p class="muted">Caps can add up to more than {{ competition.num_courts }}. They're limits, not reservations, so the scheduler fills the courts slot by slot.</p>
+  </div>
+</div>
+{% endblock %}

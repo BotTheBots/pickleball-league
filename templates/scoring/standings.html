@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Standings{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="standings" %}
+<div class="pills">
+  {% for d in divisions %}<a href="?division={{ d.pk }}&sort={{ sort }}" class="{% if d == current %}active{% endif %}"><span class="dot bg-{{ d.kind }}"></span> {{ d }}</a>{% endfor %}
+</div>
+{% if current %}
+<div class="card flush">
+  <div class="card-head" style="padding:1rem 1rem .25rem">
+    <h2>{{ current }}</h2>
+    <div class="right pills" style="margin:0">
+      <a href="?division={{ current.pk }}&sort=wins" class="{% if sort == 'wins' %}active{% endif %}">By wins</a>
+      <a href="?division={{ current.pk }}&sort=points" class="{% if sort == 'points' %}active{% endif %}">By points</a>
+    </div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>{% if current.is_scramble %}Player{% else %}Team{% endif %}</th>
+      <th class="num">Played</th><th class="num">W</th><th class="num">L</th><th class="num">Points</th><th class="num">+/−</th></tr>
+    {% for r in rows %}
+      <tr class="{% if r.key in my_keys %}mine{% endif %}{% if advance and forloop.counter == advance %} cutoff{% endif %}">
+        <td class="rank">{{ r.rank }}</td>
+        <td><b>{{ r.name }}</b>{% if r.detail %}<br><span class="muted" style="font-size:.82rem">{{ r.detail }}</span>{% endif %}</td>
+        <td class="num">{{ r.played }}</td><td class="num"><b>{{ r.wins }}</b></td><td class="num">{{ r.losses }}</td>
+        <td class="num"><b>{{ r.points_for }}</b></td><td class="num">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="empty-state">No teams yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<p class="muted" style="font-size:.85rem;margin-top:.75rem">
+  W/L = rounds won and lost (4 rounds per game, played to 11). Points = points scored across all rounds.
+  {% if sort == 'wins' %}Ties are broken by head-to-head, then point difference, then points scored.{% else %}Ties are broken by wins, then point difference.{% endif %}
+  {% if advance %}Teams above the dashed line advance to the bracket.{% endif %}
+</p>
+{% else %}<div class="card empty-state">No divisions yet.</div>{% endif %}
+{% endblock %}

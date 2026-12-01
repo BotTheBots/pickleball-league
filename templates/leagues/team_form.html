@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Edit team{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<div class="card" style="max-width:520px">
+  <h2>Edit team · {{ division }}</h2>
+  <p class="muted">Changes apply to games that haven't been played yet. Players moved here leave their old team.</p>
+  <form method="post" class="form">{% csrf_token %}
+    {{ form.as_div }}
+    <button class="btn primary">Save</button>
+    <a class="btn" href="{% url 'division_detail' division.pk %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

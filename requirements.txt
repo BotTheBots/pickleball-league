@@ -1,0 +1,7 @@
+asgiref==3.13.0
+colorama==0.4.6
+Django==6.1.3
+qrcode==8.2
+sqlparse==0.6.1
+tzdata==2026.6
+whitenoise==6.12.0

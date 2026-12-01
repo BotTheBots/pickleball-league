@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Schedule{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="schedule" %}
+<div class="pills">
+  {% for s in sessions %}<a href="?week={{ s.number }}{% if div_filter %}&division={{ div_filter }}{% endif %}" class="{% if s == current %}active{% endif %}">Wk {{ s.number }} · {{ s.date|date:"M j" }}</a>{% endfor %}
+</div>
+<div class="pills">
+  <a href="?week={{ current.number }}" class="{% if not div_filter %}active{% endif %}">All divisions</a>
+  {% for d in divisions %}<a href="?week={{ current.number }}&division={{ d.pk }}" class="{% if div_filter == d.pk|stringformat:'d' %}active{% endif %}"><span class="dot bg-{{ d.kind }}"></span> {{ d }}</a>{% endfor %}
+</div>
+<div class="card flush">
+  {% for time, games in slots %}
+    <div class="time-head">{{ time|time:"g:i A" }}</div>
+    {% for g in games %}{% include "_game.html" with show_division=True %}{% endfor %}
+  {% empty %}
+    <div class="empty-state"><div class="icon">📅</div>No games for this week yet.</div>
+  {% endfor %}
+</div>
+{% endblock %}

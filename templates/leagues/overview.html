@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ competition.name }}{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="overview" %}
+<div class="grid side">
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-head" style="padding:1rem 1rem 0"><h2>Today's games</h2>
+        <a class="right" href="{% url 'board' competition.pk %}">Court board →</a></div>
+      {% for g in today_games %}
+        {% ifchanged g.slot %}<div class="time-head">{{ g.start_time|time:"g:i A" }}</div>{% endifchanged %}
+        {% include "_game.html" with show_division=True %}
+      {% empty %}
+        <div class="empty-state"><div class="icon">🏓</div>No games today.
+          {% if next_session %}<br>Next up: <b>{{ next_session }}</b> · <a href="{% url 'schedule' competition.pk %}?week={{ next_session.number }}">see schedule</a>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <h3>Divisions</h3>
+      {% for d in divisions %}
+        <p style="margin:.5rem 0"><span class="badge kind-{{ d.kind }}">{{ d.get_kind_display }}</span>
+          {% level_dots d.level %} {{ d.get_level_display }} <span class="muted">· {{ d.n_players }} players</span><br>
+          <small>{{ d.rules }}</small></p>
+      {% empty %}<p class="muted">No divisions yet.</p>{% endfor %}
+    </div>
+    <div class="card">
+      <h3>Details</h3>
+      <dl class="kv">
+        {% if competition.location %}<dt>Where</dt><dd>{{ competition.location }}</dd>{% endif %}
+        <dt>When</dt><dd>{{ competition.start_time|time:"g:i A" }}–{{ competition.end_time|time:"g:i A" }}</dd>
+        <dt>Format</dt><dd>{{ competition.get_kind_display }}{% if competition.is_tournament %} · top {{ competition.advance_count }} advance · {{ competition.get_bracket_format_display }}{% endif %}</dd>
+        <dt>Scoring</dt><dd>4 rounds to 11 · max 44 pts</dd>
+      </dl>
+      {% if competition.notes %}<p style="margin-top:.75rem">{{ competition.notes|linebreaksbr }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

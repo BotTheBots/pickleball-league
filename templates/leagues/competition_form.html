@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{% if competition %}Edit{% else %}New competition{% endif %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:820px;margin:0 auto">
+  <h1>{% if competition %}Edit {{ competition.name }}{% else %}New league or tournament{% endif %}</h1>
+  <p class="muted">You'll add levels, divisions and players on the next screen.</p>
+  <form method="post" class="form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <fieldset>
+      <legend>Basics</legend>
+      <div class="form-grid">
+        {% for f in form %}{% if f.name in "name kind location notes" %}
+          <div class="{% if f.name == 'notes' or f.name == 'name' %}full{% endif %}">{{ f.label_tag }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f }}{{ f.errors }}</div>
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>When &amp; where</legend>
+      <div class="form-grid">
+        {% for f in form %}{% if f.name in "start_date weeks start_time end_time game_minutes num_courts time_zone" %}
+          <div>{{ f.label_tag }}{% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}{{ f }}{{ f.errors }}</div>
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Scores &amp; tournament rules</legend>
+      <div>{{ form.allow_player_scores }} {{ form.allow_player_scores.label_tag }}<span class="helptext">{{ form.allow_player_scores.help_text }} After game day, only admins can change scores.</span></div>
+      <div class="form-grid">
+        <div>{{ form.advance_count.label_tag }}<span class="helptext">{{ form.advance_count.help_text }}</span>{{ form.advance_count }}{{ form.advance_count.errors }}</div>
+        <div>{{ form.bracket_format.label_tag }}<span class="helptext">Used only for tournaments.</span>{{ form.bracket_format }}</div>
+      </div>
+    </fieldset>
+    <div style="display:flex;gap:.5rem">
+      <button class="btn primary">{% if competition %}Save changes{% else %}Create{% endif %}</button>
+      <a class="btn" href="{% if competition %}{% url 'competition_detail' competition.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancel</a>
+    </div>
+  </form>
+  {% if competition and competition.owner_id == user.id %}
+  <form method="post" action="{% url 'competition_delete' competition.pk %}" style="margin-top:2rem;text-align:right" data-confirm="Delete {{ competition.name }} and everything in it? This cannot be undone.">
+    {% csrf_token %}<button class="btn danger small">Delete competition</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

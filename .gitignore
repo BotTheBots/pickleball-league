@@ -1,0 +1,39 @@
+# ---------- Secrets: never upload ----------
+.secret_key
+.env
+.env.*
+!.env.example
+
+# ---------- Local database (contains real player names / accounts) ----------
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+
+# ---------- Python ----------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ---------- Django generated files ----------
+staticfiles/
+media/
+*.log
+
+# ---------- Test / coverage output ----------
+.coverage
+htmlcov/
+.pytest_cache/
+
+# ---------- Editors & OS ----------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Claude Code personal settings ----------
+.claude/settings.local.json

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Schedule preview{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<div class="page-head">
+  <div><h2 style="margin:0">Schedule preview</h2>
+    <p class="muted" style="margin:0">Nothing is saved until you press <b>Use this schedule</b>.</p></div>
+  <div class="actions">
+    <a class="btn" href="{% url 'courts' competition.pk %}">Adjust courts</a>
+    <a class="btn" href="{% url 'plan' competition.pk %}">🎲 Shuffle again</a>
+  </div>
+</div>
+
+{% for w in plan.warnings %}<div class="callout" style="margin-bottom:.5rem">⚠ {{ w }}</div>{% endfor %}
+
+{% if plan.total_games %}
+  {% if plan.all_fit %}
+    <div class="callout good" style="margin-bottom:1rem">✓ Everything fits: {{ plan.total_games }} games over {{ plan.sessions|length }} week{{ plan.sessions|length|pluralize }}, ending by {{ competition.end_time|time:"g:i A" }} each night.</div>
+  {% else %}
+    <div class="callout bad" style="margin-bottom:1rem">✗ Some nights run past {{ competition.end_time|time:"g:i A" }}. Try fewer games per week, shorter games, a later end time or higher court caps. You can still save it.</div>
+  {% endif %}
+{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card flush">
+      <div class="table-wrap"><table>
+        <tr><th>Week</th><th class="num">Games</th><th class="num">Time slots</th><th>Finishes</th><th>Sitting out</th></tr>
+        {% for sp in plan.sessions %}
+          <tr>
+            <td><b>{{ sp.session }}</b></td>
+            <td class="num">{{ sp.games|length }}</td>
+            <td class="num">{{ sp.slots_used }}</td>
+            <td>{% if sp.fits %}<span class="badge status-final">{{ sp.finish|time:"g:i A" }}</span>{% else %}<span class="badge status-disputed">{{ sp.finish|time:"g:i A" }}</span>{% endif %}</td>
+            <td style="font-size:.85rem">{% for d, who in sp.sitting_named %}<span class="dot bg-{{ d.kind }}"></span> {{ who|join:", " }}<br>{% empty %}<span class="muted">—</span>{% endfor %}</td>
+          </tr>
+        {% endfor %}
+      </table></div>
+    </div>
+
+    {% if preview_session and preview_session.games %}
+    <div class="card flush">
+      <div class="card-head" style="padding:1rem 1rem .25rem"><h3>Week 1 sample</h3></div>
+      <div class="table-wrap"><table>
+        <tr><th>Time</th><th>Court</th><th>Division</th><th>Matchup</th></tr>
+        {% for g in preview_session.games %}
+          <tr><td>{{ g.time|time:"g:i A" }}</td><td class="num">{{ g.court }}</td>
+            <td><span class="badge kind-{{ g.division.kind }}">{{ g.division }}</span></td>
+            <td>{{ g.label_a }} <span class="muted">vs</span> {{ g.label_b }}</td></tr>
+        {% endfor %}
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Save it</h3>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="seed" value="{{ plan.seed }}">
+        {% if has_schedule %}
+          <p class="muted" style="font-size:.88rem">This replaces the current round-robin schedule.</p>
+          <label style="display:flex;gap:.5rem;font-size:.88rem;margin-bottom:.6rem"><input type="checkbox" name="confirm_overwrite" value="1"> I understand that scores already entered will be deleted</label>
+        {% endif %}
+        <button class="btn primary block" {% if not plan.total_games %}disabled{% endif %}>Use this schedule</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Courts per division</h3>
+      {% for d, cap in caps %}<p style="margin:.3rem 0"><span class="dot bg-{{ d.kind }}"></span> {{ d }} <b style="float:right">max {{ cap }}</b></p>{% endfor %}
+    </div>
+    <div class="card">
+      <h3>Games this season</h3>
+      <p class="muted" style="font-size:.85rem">Check that everyone plays a fair amount.</p>
+      {% for d, counts in fairness %}
+        <details style="margin:.4rem 0"><summary><span class="dot bg-{{ d.kind }}"></span> {{ d }}</summary>
+          <table style="font-size:.85rem">{% for name, n in counts.items %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

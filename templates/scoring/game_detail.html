@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ game }}{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="schedule" %}
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <span class="badge kind-{{ game.division.kind }}">{{ game.division }}</span>
+        {% if game.stage == 'bracket' %}<span class="badge">Bracket · {{ competition.get_bracket_format_display }}</span>{% endif %}
+        <span class="badge status-{{ game.status }}">{{ game.get_status_display }}</span>
+      </div>
+      <p class="muted" style="margin:.6rem 0 1rem">{{ game.session }} · {{ game.start_time|time:"g:i A" }} · Court {{ game.court }}</p>
+      <div class="grid two" style="align-items:center">
+        <div><h2 style="margin:0">{{ game|side:"A" }}</h2>{% if game.team_a %}<span class="muted">{{ game|names:"A" }}</span>{% endif %}</div>
+        <div style="text-align:right"><h2 style="margin:0">{{ game|side:"B" }}</h2>{% if game.team_b %}<span class="muted">{{ game|names:"B" }}</span>{% endif %}</div>
+      </div>
+      {% if game.scores %}
+        <div style="text-align:center;margin-top:1rem">
+          <div style="font-size:2.4rem;font-weight:800" class="tabular">{{ game.rounds_won.0 }} – {{ game.rounds_won.1 }}</div>
+          <div class="muted">{{ round_word }}s won · points {{ game.points.0 }} – {{ game.points.1 }}</div>
+          <div class="tabular" style="margin-top:.35rem">{% for a, b in game.scores %}<span class="team-chip">{{ a }}–{{ b }}</span>{% endfor %}</div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if can_respond %}
+    <div class="card" style="border-color:#f2dcab;background:#fffdf5">
+      <h2>Is this score right?</h2>
+      <p>{{ pending.submitter_name }} entered: {% for a, b in pending.scores %}<b>{{ a }}–{{ b }}</b> {% endfor %}</p>
+      <form method="post" action="{% url 'game_respond' game.pk %}" class="form">{% csrf_token %}
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn primary" name="action" value="confirm">✓ Confirm</button>
+        </div>
+        <details style="margin-top:.75rem"><summary>Something's wrong — dispute it</summary>
+          <div style="margin-top:.5rem"><input type="text" name="note" maxlength="200" placeholder="What's wrong? (optional)"></div>
+          <button class="btn danger" name="action" value="dispute">Dispute score</button>
+        </details>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if can_submit %}
+    <div class="card">
+      <h2>{% if is_admin %}Enter score{% else %}Submit score{% endif %}</h2>
+      {% if is_admin %}<p class="muted">Admin scores are final straight away.</p>
+      {% else %}<p class="muted">Someone on the other team will need to confirm it. You can only do this on game day.</p>{% endif %}
+      {% if error %}<div class="callout bad" style="margin-bottom:.75rem">{{ error }}</div>{% endif %}
+      <form method="post">{% csrf_token %}
+        <div class="round-inputs">
+          <div></div><div class="h">{{ game|side:"A" }}</div><div class="h">{{ game|side:"B" }}</div>
+          {% for i, a, b in rounds %}
+            <div class="h">{{ round_word }} {{ i }}</div>
+            <input type="number" inputmode="numeric" min="0" max="30" name="round_{{ i }}_a" value="{{ a }}" aria-label="{{ round_word }} {{ i }} {{ game|side:'A' }}">
+            <input type="number" inputmode="numeric" min="0" max="30" name="round_{{ i }}_b" value="{{ b }}" aria-label="{{ round_word }} {{ i }} {{ game|side:'B' }}">
+          {% endfor %}
+        </div>
+        <button class="btn primary" name="submit" value="1" style="margin-top:1rem">Save score</button>
+      </form>
+      {% if is_admin and game.scores %}
+        <form method="post" action="{% url 'game_admin_action' game.pk %}" style="margin-top:.5rem" data-confirm="Clear this score?">{% csrf_token %}
+          <button class="btn danger small" name="action" value="clear">Clear score</button></form>
+      {% endif %}
+    </div>
+    {% elif role == "player" and player %}
+      <div class="card muted">
+        {% if not competition.allow_player_scores %}Scores for this league are entered by the organizers.
+        {% elif not game_day %}Scores can only be entered by players on game day. After that, ask an organizer.
+        {% elif game.status == 'final' %}This score is final.
+        {% elif game.status == 'pending' and not can_respond %}Waiting for the other team to confirm.{% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if reports %}
+    <div class="card">
+      <h3>Score history</h3>
+      {% for r in reports %}
+        <div style="padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.88rem">
+          <span class="badge status-{% if r.status == 'confirmed' %}final{% elif r.status == 'pending' %}pending{% elif r.status == 'disputed' %}disputed{% else %}scheduled{% endif %}">{{ r.get_status_display }}</span>
+          {% for a, b in r.scores %}{{ a }}–{{ b }} {% endfor %}<br>
+          <span class="muted">by {{ r.submitter_name }}{% if r.responded_by %} · {{ r.get_status_display|lower }} by {{ r.responded_by.name }}{% endif %} · {{ r.created_at|date:"M j, g:i A" }}</span>
+          {% if r.dispute_note %}<br><i>“{{ r.dispute_note }}”</i>{% endif %}
+          {% if is_admin and r.status == 'pending' or is_admin and r.status == 'disputed' %}
+            <form method="post" action="{% url 'game_admin_action' game.pk %}" style="margin-top:.3rem">{% csrf_token %}
+              <input type="hidden" name="report" value="{{ r.pk }}"><button class="btn small" name="action" value="accept">Accept this score</button></form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="card"><h3>Scoring</h3>
+      {% if game.stage == 'rr' %}<p class="muted">4 rounds to 11. W/L counts rounds won; points add up across rounds (max 44).</p>
+      {% else %}<p class="muted">{{ competition.get_bracket_format_display }}. The winner moves on in the bracket automatically.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

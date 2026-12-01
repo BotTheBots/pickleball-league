@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Paste roster{% endblock %}
+{% block content %}
+{% include "_compnav.html" with tab="manage" role="admin" %}
+<div class="grid side">
+  <div class="card">
+    <h2>Paste your player list</h2>
+    {% if errors %}
+      <div class="callout bad" style="margin-bottom:1rem"><b>Some lines need a look:</b>
+        <ul style="margin:.4rem 0 0;padding-left:1.2rem">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    <form method="post" class="form">{% csrf_token %}
+      <div>{{ form.roster }}{{ form.roster.errors }}<span class="helptext">{{ form.roster.help_text }}</span></div>
+      <button class="btn primary">Add players</button>
+      <a class="btn" href="{% url 'competition_detail' competition.pk %}">Done</a>
+    </form>
+  </div>
+  <div class="card">
+    <h3>How it works</h3>
+    <p class="muted">Leave out the division and men go into <b>Men's</b>, women into <b>Women's</b>, at their level.</p>
+    <p class="muted">To put someone in more than one division, list them: <code>Men/Mixed</code>.</p>
+    <p class="muted">Divisions that don't exist yet are created automatically. Names already on a roster are skipped.</p>
+    <p class="muted">Next step: open each division and tap <b>Generate teams</b>.</p>
+  </div>
+</div>
+{% endblock %}
