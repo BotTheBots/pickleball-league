@@ -37,3 +37,7 @@ desktop.ini
 
 # ---------- Claude Code personal settings ----------
 .claude/settings.local.json
+
+# ---------- Private documents (study guides, notes) ----------
+docs-private/
+*.pdf
