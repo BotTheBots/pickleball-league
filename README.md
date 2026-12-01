@@ -6,6 +6,12 @@ shared courts, verified scores, standings and elimination brackets.
 ## Run it
 
 ```powershell
+# First time only (after cloning):
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+# Every time:
 .venv\Scripts\activate
 python manage.py migrate
 python manage.py seed_demo      # optional: demo league + tournament (login demo / pickleball)
