@@ -86,9 +86,20 @@ def schedule(request, pk):
     for g in games:
         g.mine = bool(my_ids & {g.a1_id, g.a2_id, g.b1_id, g.b2_id})
         by_time[g.start_minute].append(g)
-    slots = [(current.time_at(m), gs) for m, gs in sorted(by_time.items())]
+    # On phones a full night is dozens of games, so each start time is a collapsible group.
+    # Only the first group that still has unfinished games starts open (the one being played
+    # or up next); a finished week starts fully collapsed.
+    slots, open_found = [], False
+    for m, gs in sorted(by_time.items()):
+        left = sum(g.status != Game.FINAL for g in gs)
+        is_open = bool(left) and not open_found
+        open_found = open_found or is_open
+        slots.append({"time": current.time_at(m), "games": gs, "left": left, "open": is_open,
+                      "mine": any(g.mine for g in gs)})
+    my_games = [g for s in slots for g in s["games"] if g.mine]
     return render(request, "scheduling/schedule.html", {
         "competition": comp, "sessions": sessions, "current": current, "slots": slots,
+        "my_games": my_games,
         "divisions": comp.divisions.all(), "div_filter": div_filter,
         "role": access.role_for(request, comp),
     })

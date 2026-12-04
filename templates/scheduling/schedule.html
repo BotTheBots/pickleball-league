@@ -9,12 +9,33 @@
   <a href="?week={{ current.number }}" class="{% if not div_filter %}active{% endif %}">All divisions</a>
   {% for d in divisions %}<a href="?week={{ current.number }}&division={{ d.pk }}" class="{% if div_filter == d.pk|stringformat:'d' %}active{% endif %}"><span class="dot bg-{{ d.kind }}"></span> {{ d }}</a>{% endfor %}
 </div>
-<div class="card flush">
-  {% for time, games in slots %}
-    <div class="time-head">{{ time|time:"g:i A" }}</div>
-    {% for g in games %}{% include "_game.html" with show_division=True %}{% endfor %}
-  {% empty %}
-    <div class="empty-state"><div class="icon">📅</div>No games for this week yet.</div>
+{% if my_games %}
+<h2 class="section-title">Your games</h2>
+<div class="card flush my-games">
+  {% for g in my_games %}
+    <div class="time-head">{{ g.start_time|time:"g:i A" }}</div>
+    {% include "_game.html" with show_division=True %}
   {% endfor %}
 </div>
+{% endif %}
+{% if slots %}
+<div class="slots-head">
+  <h2 class="section-title">{% if my_games %}Everyone's games{% else %}All games{% endif %}</h2>
+  <button type="button" class="link-btn" data-toggle-slots>Expand all</button>
+</div>
+<div class="card flush">
+  {% for s in slots %}
+    <details class="slot-group"{% if s.open %} open{% endif %}>
+      <summary class="time-head">
+        <span class="t">{{ s.time|time:"g:i A" }}</span>
+        <span class="meta">{{ s.games|length }} game{{ s.games|length|pluralize }}{% if s.left == 0 %} · ✓ done{% elif s.left < s.games|length %} · {{ s.left }} left{% endif %}</span>
+        {% if s.mine %}<span class="badge you">Your game</span>{% endif %}
+      </summary>
+      {% for g in s.games %}{% include "_game.html" with show_division=True %}{% endfor %}
+    </details>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card flush"><div class="empty-state"><div class="icon">📅</div>No games for this week yet.</div></div>
+{% endif %}
 {% endblock %}
