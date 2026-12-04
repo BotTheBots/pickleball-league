@@ -226,3 +226,55 @@ class TimingTests(TestCase):
         self.assertEqual(set(Game.objects.filter(session__number=1).values_list("pk", flat=True)), kept_ids)
         self.assertEqual(Game.objects.get(pk=week1[0].pk).status, Game.FINAL)
         self.assertTrue(Game.objects.filter(session__number=3).exists())
+
+
+class SchedulePageTests(TestCase):
+    """The schedule groups games by start time; only the slot being played (or next) starts open."""
+
+    def setUp(self):
+        from leagues.testutils import organizer_client
+        self.client, org = organizer_client("orgsched")
+        self.comp = make_comp(weeks=1, owner=org)
+        div = Division.objects.create(competition=self.comp, level="beginner", kind="scramble")
+        add_players(div, 8)
+        save_plan(self.comp, build_plan(self.comp, seed=1))
+        self.games = Game.objects.filter(session__competition=self.comp)
+        self.url = f"/c/{self.comp.pk}/schedule/?week=1"
+
+    def slots(self):
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        return r.context["slots"]
+
+    def test_first_unfinished_slot_is_the_only_open_one(self):
+        slots = self.slots()
+        self.assertGreater(len(slots), 1)
+        self.assertEqual([s["open"] for s in slots], [True] + [False] * (len(slots) - 1))
+        # Finish the first time slot: the next one opens instead.
+        first = min(g.start_minute for g in self.games)
+        self.games.filter(start_minute=first).update(status=Game.FINAL)
+        slots = self.slots()
+        self.assertEqual(slots[0]["left"], 0)
+        self.assertEqual([s["open"] for s in slots][:2], [False, True])
+
+    def test_finished_week_starts_collapsed(self):
+        self.games.update(status=Game.FINAL)
+        self.assertFalse(any(s["open"] for s in self.slots()))
+
+    def test_players_see_their_own_games_on_top(self):
+        from leagues.testutils import player_client
+        c, user = player_client("schedp")
+        p = Player.objects.filter(division__competition=self.comp).first()
+        p.user = user
+        p.save()
+        s = c.session
+        s["spectating"] = [self.comp.pk]
+        s.save()
+        r = c.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        mine = r.context["my_games"]
+        self.assertTrue(mine)
+        self.assertTrue(all(p.pk in {g.a1_id, g.a2_id, g.b1_id, g.b2_id} for g in mine))
+        self.assertContains(r, "Your games")
+        # Organizers aren't on a roster, so they don't get the section.
+        self.assertNotContains(self.client.get(self.url), "Your games")

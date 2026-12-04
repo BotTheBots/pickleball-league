@@ -29,3 +29,21 @@ document.addEventListener("submit", function (e) {
   var target = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
   tabs.scrollLeft = Math.max(0, Math.min(target, tabs.scrollWidth - tabs.clientWidth));
 })();
+
+// Schedule: "Expand all" / "Collapse all" for the time-slot groups.
+(function () {
+  var btn = document.querySelector("[data-toggle-slots]");
+  if (!btn) return;
+  var groups = document.querySelectorAll("details.slot-group");
+  function allOpen() {
+    return Array.prototype.every.call(groups, function (d) { return d.open; });
+  }
+  function label() { btn.textContent = allOpen() ? "Collapse all" : "Expand all"; }
+  btn.addEventListener("click", function () {
+    var open = !allOpen();
+    groups.forEach(function (d) { d.open = open; });
+    label();
+  });
+  groups.forEach(function (d) { d.addEventListener("toggle", label); });
+  label();
+})();
