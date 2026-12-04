@@ -6,3 +6,16 @@ document.addEventListener("submit", function (e) {
   var msg = (button && button.dataset.confirm) || form.dataset.confirm;
   if (msg && !window.confirm(msg)) e.preventDefault();
 });
+
+// Sign-up: the gender question only applies to player accounts.
+(function () {
+  var radios = document.querySelectorAll('input[name="account_type"]');
+  var block = document.querySelector(".player-only");
+  if (!radios.length || !block) return;
+  function sync() {
+    var checked = document.querySelector('input[name="account_type"]:checked');
+    block.hidden = !!checked && checked.value !== "player";
+  }
+  radios.forEach(function (r) { r.addEventListener("change", sync); });
+  sync();
+})();

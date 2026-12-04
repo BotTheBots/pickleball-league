@@ -78,31 +78,35 @@ class SecurityTests(TestCase):
         self.assertIsNone(re.search(r"<script(?![^>]*\ssrc=)[^>]*>", html), "inline <script> found")
 
     def test_released_name_is_unlinked_from_the_account(self):
-        player = self.div.players.filter(user__isnull=True).first()
-        phone, _ = player_client("pat")
-        phone.post(f"/join/{self.div.join_code}/claim/{player.pk}/")
-        self.assertContains(phone.get("/me/"), player.name)
+        phone, me = player_client("pat")
+        phone.post(f"/join/{self.div.join_code}/confirm/")
+        player = self.div.players.get(user=me)
+        self.assertContains(phone.get("/me/"), self.comp.name)
         self.client.login(username="demo", password="pickleball")
         self.client.post(f"/d/{self.div.pk}/players/{player.pk}/release/")
-        self.assertContains(phone.get("/me/"), "not in a league yet")
+        self.assertContains(phone.get("/me/"), "haven't joined a league yet")
         self.assertEqual(phone.get(f"/c/{self.comp.pk}/schedule/").status_code, 403)
 
-    def test_one_name_per_account_per_division(self):
-        p1, p2 = self.div.players.filter(user__isnull=True)[:2]
-        c, _ = player_client("pat")
-        c.post(f"/join/{self.div.join_code}/claim/{p1.pk}/")
-        c.post(f"/join/{self.div.join_code}/claim/{p2.pk}/")
-        p2.refresh_from_db()
-        self.assertFalse(p2.claimed)
+    def test_one_roster_spot_per_account_per_division(self):
+        c, me = player_client("pat")
+        c.post(f"/join/{self.div.join_code}/confirm/")
+        c.post(f"/join/{self.div.join_code}/confirm/")
+        self.assertEqual(self.div.players.filter(user=me).count(), 1)
 
-    def test_claiming_needs_a_player_account(self):
-        p = self.div.players.filter(user__isnull=True).first()
-        self.client.post(f"/join/{self.div.join_code}/claim/{p.pk}/")          # anonymous
+    def test_joining_needs_a_player_account(self):
+        before = self.div.players.count()
+        r = self.client.post(f"/join/{self.div.join_code}/confirm/")                 # anonymous
+        self.assertIn("/accounts/login/", r["Location"])
         org, _ = organizer_client("boss")
-        org.post(f"/join/{self.div.join_code}/claim/{p.pk}/")                   # organizer account
+        org.post(f"/join/{self.div.join_code}/confirm/")                             # organizer account
         self.assertContains(org.get(f"/join/{self.div.join_code}/"), "organizer")
-        p.refresh_from_db()
-        self.assertFalse(p.claimed)
+        self.assertEqual(self.div.players.count(), before)
+
+    def test_wrong_gender_cannot_join(self):
+        c, me = player_client("pam", "Pam", "Smith", gender="F")
+        self.assertContains(c.get(f"/join/{self.div.join_code}/"), "can't join")     # men's division
+        c.post(f"/join/{self.div.join_code}/confirm/")
+        self.assertFalse(self.div.players.filter(user=me).exists())
 
     def test_player_accounts_cannot_use_organizer_pages(self):
         c, _ = player_client("pat")
@@ -179,7 +183,7 @@ class SignupTests(TestCase):
 
 class AccountTypeTests(TestCase):
     def signup(self, client, **over):
-        data = {"account_type": "player", "first_name": "Bill", "last_name": "Jones", "email": "bill@example.com",
+        data = {"account_type": "player", "gender": "M", "first_name": "Bill", "last_name": "Jones", "email": "bill@example.com",
                 "username": "bill", "password1": "Sturdy-pass-981", "password2": "Sturdy-pass-981"}
         data.update(over)
         return client.post("/accounts/signup/", data)
@@ -199,6 +203,21 @@ class AccountTypeTests(TestCase):
     def test_signup_next_cannot_leave_the_site(self):
         r = self.signup(self.client, next="https://evil.example/")
         self.assertRedirects(r, "/me/", fetch_redirect_response=False)
+
+    def test_players_must_give_gender_organizers_need_not(self):
+        self.signup(self.client, gender="")
+        self.assertFalse(User.objects.filter(username="bill").exists())
+        self.signup(self.client_class(), username="boss", account_type="organizer", gender="")
+        self.assertTrue(User.objects.filter(username="boss").exists())
+
+    def test_logged_in_people_skip_the_public_home_page(self):
+        p, _ = player_client("pat")
+        self.assertRedirects(p.get("/"), "/me/", fetch_redirect_response=False)
+        o, _ = organizer_client("boss")
+        self.assertRedirects(o.get("/"), "/dashboard/", fetch_redirect_response=False)
+        home = self.client.get("/")
+        self.assertContains(home, "Join your league")
+        self.assertNotContains(home, "Automatic schedules")
 
     def test_login_lands_on_the_right_page(self):
         self.signup(self.client)

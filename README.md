@@ -46,7 +46,7 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 - **Time zone**: each competition has one (default Central, which covers most of Texas). It decides when "game day" starts and ends.
 - **Standings**: W/L = matches won/lost; Points = every point scored. Ranked by wins (then fewest losses), ties ordered by points scored. A "By points" view is also available.
 - **Brackets**: top N seeds, best of 1 or best 2 of 3, byes for top seeds when N isn't a power of 2.
-- **Players** sign up once (name, email, username, password). Join code → log in or sign up → tap your name. The same account is used in every league, so **My stats** shows career totals, progress charts, per-competition records and full match history.
+- **Players** sign up once (name, gender, email, username, password). Join code → log in or sign up → **Join**: they're added to the roster under their account name (or matched to a name the organizer already typed in). Organizers can still add players by hand. Logged-in players and organizers each land on their own simple home page. The same account is used in every league, so **My stats** shows career totals, progress charts, per-competition records and full match history.
 
 ## Deploying to Render
 

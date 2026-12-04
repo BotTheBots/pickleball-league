@@ -57,10 +57,15 @@ class SignupForm(UserCreationForm):
                   "Organizers create and run leagues.")
     first_name = forms.CharField(max_length=150, label="First name")
     last_name = forms.CharField(max_length=150, label="Last name")
+    gender = forms.ChoiceField(
+        choices=[("M", "Male"), ("F", "Female")], widget=forms.RadioSelect, required=False,
+        label="Gender (players)",
+        help_text="Players only: used to place you in men's, women's or mixed divisions.")
     email = forms.EmailField(label="Email address",
                              help_text="Never shown to other players or spectators.")
 
-    field_order = ["account_type", "first_name", "last_name", "email", "username", "password1", "password2"]
+    field_order = ["account_type", "first_name", "last_name", "gender", "email", "username",
+                   "password1", "password2"]
 
     class Meta(UserCreationForm.Meta):
         model = User
@@ -75,6 +80,8 @@ class SignupForm(UserCreationForm):
     def clean(self):
         data = super().clean()
         email, role = data.get("email"), data.get("account_type")
+        if role == Profile.PLAYER and not data.get("gender"):
+            self.add_error("gender", "Players: choose one so you can be added to the right division.")
         if email and role:
             email = email.strip().lower()
             data["email"] = email
@@ -91,7 +98,9 @@ class SignupForm(UserCreationForm):
         user.email = self.cleaned_data["email"]
         if commit:
             user.save()
-            Profile.objects.create(user=user, role=self.cleaned_data["account_type"])
+            role = self.cleaned_data["account_type"]
+            Profile.objects.create(user=user, role=role,
+                                   gender=self.cleaned_data.get("gender", "") if role == Profile.PLAYER else "")
         return user
 
 

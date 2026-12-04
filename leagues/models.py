@@ -264,6 +264,8 @@ class Profile(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     role = models.CharField(max_length=12, choices=ROLE_CHOICES, default=PLAYER)
+    # Players only: needed so they can be added straight to men's / women's / mixed rosters.
+    gender = models.CharField(max_length=1, choices=[("M", "Male"), ("F", "Female")], blank=True)
 
     def __str__(self):
         return f"{self.user.username} ({self.get_role_display()})"

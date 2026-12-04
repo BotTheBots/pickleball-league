@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Join {{ competition.name }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:0 auto">
+  <span class="badge kind-{{ division.kind }}">{{ division }}</span>
+  <h1 style="margin-top:.5rem">{{ competition.name }}</h1>
+  <p class="muted">{% if competition.location %}{{ competition.location }} · {% endif %}{{ competition.start_date|date:"M j" }}{% if competition.weeks > 1 %} · {{ competition.weeks }} weeks{% endif %}</p>
+  <p class="muted">{{ division.rules }}</p>
+
+  {% if problem %}
+    <div class="callout bad" style="margin-top:1rem">You can't join this division: {{ problem }}. Check the code with your organizer.</div>
+  {% else %}
+    <form method="post" action="{% url 'join_confirm' code %}" class="form" style="margin-top:1rem">{% csrf_token %}
+      <p>You'll be added to the roster as <b>{{ name }}</b>.</p>
+      {% if need_gender %}
+        <div><label>Gender</label>
+          <div class="choice-cards">
+            <label><input type="radio" name="gender" value="M" required> Male</label>
+            <label><input type="radio" name="gender" value="F" required> Female</label>
+          </div>
+          <span class="helptext">Needed once so you can be placed in mixed teams.</span></div>
+      {% endif %}
+      <button class="btn primary">Join {{ division }}</button>
+      <a class="btn" href="{% url 'player_dashboard' %}">Cancel</a>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

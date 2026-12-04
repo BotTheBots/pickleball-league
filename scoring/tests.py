@@ -39,8 +39,9 @@ class ScoreFlowTests(TestCase):
         return client.post(f"/game/{self.game.pk}/", data)
 
     def claim(self, player):
-        c, _ = player_client(f"user{player.pk}")
-        c.post(f"/join/{self.div.join_code}/claim/{player.pk}/")
+        c, user = player_client(f"user{player.pk}")
+        player.user = user
+        player.save()
         return c
 
     def test_player_submit_then_opponent_confirms(self):

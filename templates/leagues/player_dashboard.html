@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}My games{% endblock %}
 {% block content %}
+<p><a href="{% url 'player_dashboard' %}">← My home</a></p>
 {% if players|length > 1 %}
 <div class="pills">
   {% for p in players %}<a href="?p={{ p.pk }}" class="{% if p.pk == player.pk %}active{% endif %}">{{ p.name }} · {{ p.division }}</a>{% endfor %}

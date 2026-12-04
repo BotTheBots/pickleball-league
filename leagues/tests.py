@@ -69,24 +69,32 @@ class PageSmokeTests(TestCase):
         div = Division.objects.get(competition__name="Thursday Night League", kind="mens")
         self.assertEqual(self.client.get("/").status_code, 200)
         # Without an account the code asks you to log in or sign up
+        self.assertContains(self.client.get(f"/join/{div.join_code.lower()}/"), "Create a player account")
+        # With a player account you're added under your own name
+        self.client, me = player_client("pat", "Pat", "Player")
         r = self.client.get(f"/join/{div.join_code.lower()}/")
-        self.assertContains(r, "Create a player account")
-        self.client, me = player_client("pat")
-        r = self.client.get(f"/join/{div.join_code.lower()}/")
-        self.assertContains(r, "Which one are you?")
-        player = div.players.first()
-        self.client.post(f"/join/{div.join_code}/claim/{player.pk}/")
-        player.refresh_from_db()
-        self.assertEqual(player.user, me)
-        # Name no longer offered to others, and nobody else can claim it
-        other, _ = player_client("sam")
-        self.assertNotContains(other.get(f"/join/{div.join_code}/"), f">{player.name}<")
-        other.post(f"/join/{div.join_code}/claim/{player.pk}/")
-        player.refresh_from_db()
-        self.assertEqual(player.user, me)
-        self.assertContains(other.get("/me/"), "not in a league yet")
+        self.assertContains(r, "added to the roster as <b>Pat Player</b>")
+        before = div.players.count()
+        self.client.post(f"/join/{div.join_code}/confirm/")
+        player = div.players.get(user=me)
+        self.assertEqual((player.name, player.gender, div.players.count()), ("Pat Player", "M", before + 1))
+        # A name the organizer already typed in is matched instead of duplicated
+        typed = div.players.filter(user__isnull=True).first()
+        first, last = typed.name.split(" ", 1)
+        other, them = player_client("sam", first, last)
+        other.post(f"/join/{div.join_code}/confirm/")
+        typed.refresh_from_db()
+        self.assertEqual(typed.user, them)
+        self.assertEqual(div.players.count(), before + 1)
+        # A different account with a name that's already taken is refused
+        twin, twin_user = player_client("pat2", "Pat", "Player")
+        twin.post(f"/join/{div.join_code}/confirm/")
+        self.assertFalse(div.players.filter(user=twin_user).exists())
+        # Home page lists the league and still offers a join box
         r = self.client.get("/me/")
-        self.assertContains(r, player.name)
+        self.assertContains(r, div.competition.name)
+        self.assertContains(r, "Join a league or tournament")
+        self.assertContains(self.client.get(f"/me/?p={player.pk}"), "Pat Player")
         for url in self.pages(div.competition):
             self.assertEqual(self.client.get(url).status_code, 200, url)
         # Admin-only pages are blocked

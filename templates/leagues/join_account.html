@@ -15,7 +15,7 @@
       <a class="btn primary" href="{% url 'signup' %}?type=player&next={% url 'join' code %}">Create a player account</a>
       <a class="btn" href="{% url 'login' %}?next={% url 'join' code %}">I already have an account</a>
     </div>
-    <p class="muted" style="margin-top:1rem;font-size:.85rem">After that you'll pick your name from the {{ division }} roster.</p>
+    <p class="muted" style="margin-top:1rem;font-size:.85rem">After that you're added to the {{ division }} roster under your name.</p>
   {% endif %}
 </div>
 {% endblock %}

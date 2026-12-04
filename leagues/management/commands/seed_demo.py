@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from leagues.models import Competition, Division, Player, Profile
-from leagues.services import generate_teams, import_roster
+from leagues.services import auto_team_name, generate_teams, import_roster
 from scheduling.engine import build_plan, save_plan
 from scheduling.models import Game
 from scoring.services import admin_set_score
@@ -42,7 +42,7 @@ def add_demo_player(organizer, rng, today=None):
         "first_name": "Pat", "last_name": "Player", "email": "demo_player@example.com"})
     player.set_password("pickleball")
     player.save()
-    Profile.objects.update_or_create(user=player, defaults={"role": Profile.PLAYER})
+    Profile.objects.update_or_create(user=player, defaults={"role": Profile.PLAYER, "gender": "M"})
     Player.objects.filter(user=player).update(user=None)
 
     past = Competition.objects.create(
@@ -69,6 +69,7 @@ def add_demo_player(organizer, rng, today=None):
         if spot:
             spot.name, spot.user = "Pat Player", player
             spot.save()
+            auto_team_name(spot.team)   # e.g. "Dave & Bill" becomes "Dave & Pat"
     return player
 
 

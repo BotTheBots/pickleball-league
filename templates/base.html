@@ -15,7 +15,7 @@
     <nav>
       {% if user.is_authenticated %}
         {% if user|is_player %}
-          <a href="{% url 'player_dashboard' %}">My games</a>
+          <a href="{% url 'player_dashboard' %}">Home</a>
           <a href="{% url 'player_stats' %}">My stats</a>
           <span class="nav-name">{{ user|display_name }}</span>
         {% else %}

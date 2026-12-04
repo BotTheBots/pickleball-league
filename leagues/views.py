@@ -25,17 +25,20 @@ from scoring.standings import division_standings
 from . import access, security
 from .forms import CompetitionForm, CourtCapsForm, PlayerForm, RosterForm, SignupForm, TeamForm
 from .models import Competition, Division, Player, is_organizer, is_player
-from .services import generate_teams, import_roster, suggest_court_split
+from .services import (JoinError, generate_teams, import_roster, join_roster, suggest_court_split,
+                       validate_player_for_division)
 
 
 # ------------------------------------------------------------------ public / players
 def home(request):
+    """Public front page: enter a code, log in or sign up. Logged-in people go to their own home."""
     if request.method == "POST":
         code = request.POST.get("code", "").strip().upper().replace("-", "").replace(" ", "")
         if code:
             return redirect("join", code=code)
+    if request.user.is_authenticated:
+        return redirect(access.account_home_url(request.user))
     return render(request, "leagues/home.html", {
-        "my_players": access.claimed_players(request),
         "spectating": Competition.objects.filter(pk__in=request.session.get("spectating", [])),
     })
 
@@ -53,11 +56,17 @@ def join(request, code):
         if not is_player(request.user):
             context["organizer_signed_in"] = True
             return render(request, "leagues/join_account.html", context)
-        mine = [p for p in access.claimed_players(request) if p.division_id == division.pk]
+        mine = division.players.filter(user=request.user).first()
         if mine:
-            return redirect(f"{reverse('player_dashboard')}?p={mine[0].pk}")
-        return render(request, "leagues/pick_name.html", {
-            **context, "players": division.players.filter(user__isnull=True),
+            return redirect(f"{reverse('player_dashboard')}?p={mine.pk}")
+        profile = getattr(request.user, "profile", None)
+        need_gender = not (profile and profile.gender) and not division.allowed_gender()
+        problem = None
+        if profile and profile.gender:
+            problem = validate_player_for_division(division, profile.gender)
+        return render(request, "leagues/join_confirm.html", {
+            **context, "name": request.user.get_full_name() or request.user.username,
+            "need_gender": need_gender, "problem": problem,
         })
     comp = Competition.objects.filter(spectator_code=code).first()
     if comp:
@@ -71,30 +80,29 @@ def join(request, code):
 
 @access.player_required
 @require_POST
-def claim(request, code, player_id):
-    division = get_object_or_404(Division, join_code=code.upper())
-    if Player.objects.filter(division=division, user=request.user).exists():
-        messages.error(request, "You've already picked your name in this division.")
-        return redirect("player_dashboard")
-    with transaction.atomic():
-        # Only links the name if nobody grabbed it a moment earlier.
-        updated = (Player.objects.filter(pk=player_id, division=division, user__isnull=True)
-                   .update(user=request.user))
-    if not updated:
-        messages.error(request, "Someone already picked that name. If it's really you, ask the organizer "
-                                "to release it.")
+def join_confirm(request, code):
+    """Add the logged-in player to the roster under their account name."""
+    division = get_object_or_404(Division.objects.select_related("competition"), join_code=code.upper())
+    gender = request.POST.get("gender", "")
+    if gender not in ("", "M", "F"):
+        gender = ""
+    try:
+        player, created = join_roster(request.user, division, gender)
+    except JoinError as e:
+        messages.error(request, str(e))
         return redirect("join", code=code)
-    player = Player.objects.get(pk=player_id)
-    messages.success(request, f"You're in, {player.name}! {division.competition.name} is now on your account.")
+    messages.success(request, f"You're in! {division.competition.name} · {division} is now on your account."
+                     + ("" if created else " (We matched you to the name your organizer added.)"))
     return redirect(f"{reverse('player_dashboard')}?p={player.pk}")
 
 
 @access.player_required
 def player_dashboard(request):
     players = access.claimed_players(request)
-    if not players:
-        return render(request, "leagues/player_empty.html")
-    player = next((p for p in players if str(p.pk) == request.GET.get("p")), players[0])
+    chosen = request.GET.get("p")
+    if not chosen or not players:
+        return player_home(request, players)
+    player = next((p for p in players if str(p.pk) == chosen), players[0])
     division, comp = player.division, player.division.competition
     today = comp.today()
     games = (Game.objects.filter(Q(a1=player) | Q(a2=player) | Q(b1=player) | Q(b2=player))
@@ -115,6 +123,29 @@ def player_dashboard(request):
     })
 
 
+def player_home(request, players):
+    """A player's home: join a league, what's next, what needs attention, their leagues."""
+    ids = [p.pk for p in players]
+    by_id = {p.pk: p for p in players}
+    games = list(Game.objects.filter(Q(a1_id__in=ids) | Q(a2_id__in=ids) | Q(b1_id__in=ids) | Q(b2_id__in=ids))
+                 .select_related("session__competition", "division", "team_a", "team_b", "a1", "a2", "b1", "b2"))
+    upcoming, attention = [], []
+    for g in games:
+        me = next(by_id[i] for i in (g.a1_id, g.a2_id, g.b1_id, g.b2_id) if i in by_id)
+        g.me, g.my_side = me, g.side_of(me)
+        if g.status != Game.FINAL and g.session.date >= g.session.competition.today():
+            upcoming.append(g)
+        if scoring.player_can_submit(g, me) or scoring.player_can_respond(g, me):
+            attention.append(g)
+    upcoming.sort(key=lambda g: (g.session.date, g.slot))
+    for p in players:
+        p.next_game = next((g for g in upcoming if g.me.pk == p.pk), None)
+    return render(request, "leagues/player_home.html", {
+        "players": players, "upcoming": upcoming[:5], "attention": attention,
+        "career": player_history(request.user)["career"],
+    })
+
+
 @access.player_required
 def player_stats(request):
     comp_filter = request.GET.get("competition")
@@ -124,7 +155,7 @@ def player_stats(request):
 
 
 def account_home(request):
-    """Where 'Log in' lands: organizers go to their dashboard, players to their games."""
+    """Where 'Log in' lands: organizers go to their dashboard, players to their home."""
     if not request.user.is_authenticated:
         return redirect("login")
     return redirect(access.account_home_url(request.user))

@@ -2,45 +2,22 @@
 {% block title %}Welcome{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>Pickleball leagues, without the clipboard.</h1>
-  <p>Enter the code from your organizer to see your team, your games and the standings. Players log in or create a free player account, so every match is saved to your history.</p>
+  <h1>Join your league</h1>
+  <p>Enter the code from your organizer. Players log in or create an account; family &amp; friends with a spectator code can follow along without one.</p>
   <form method="post" style="max-width:420px;margin-top:1.25rem">
     {% csrf_token %}
-    <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Join code">
-    <button class="btn ball block" style="margin-top:.6rem">Join</button>
+    <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Join or spectator code">
+    <button class="btn ball block" style="margin-top:.6rem">Continue</button>
   </form>
-  <p style="margin-top:.75rem;font-size:.85rem">Players get a <b>join code</b> for their division. Family &amp; friends get a <b>spectator code</b> to follow along, no account needed.</p>
-  {% if not user.is_authenticated %}<p style="font-size:.85rem;margin:0">Already have an account? <a href="{% url 'login' %}" style="color:#fff;text-decoration:underline">Log in</a> first, then enter your code.</p>{% endif %}
+  <p style="margin-top:1rem;font-size:.9rem">Have an account? <a href="{% url 'login' %}" style="color:#fff;text-decoration:underline">Log in</a> · New? <a href="{% url 'signup' %}" style="color:#fff;text-decoration:underline">Sign up</a></p>
 </section>
 
-{% if my_players or spectating %}
-<section class="grid two" style="margin-top:1.25rem">
-  {% if my_players %}
-  <div class="card">
-    <h2>You're playing in</h2>
-    {% for p in my_players %}
-      <a class="div-card card kind-{{ p.division.kind }}" style="margin-top:.6rem" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
-        <b>{{ p.name }}</b> · {{ p.division.competition.name }}<br>
-        <span class="badge kind-{{ p.division.kind }}">{{ p.division }}</span>
-      </a>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% if spectating %}
-  <div class="card">
-    <h2>You're following</h2>
-    {% for c in spectating %}
-      <a class="div-card card" style="margin-top:.6rem" href="{% url 'overview' c.pk %}"><b>{{ c.name }}</b><br><span class="muted">{{ c.location }}</span></a>
-    {% endfor %}
-  </div>
-  {% endif %}
+{% if spectating %}
+<section class="card" style="margin-top:1.25rem">
+  <h2>You're following</h2>
+  {% for c in spectating %}
+    <a class="div-card card" style="margin-top:.6rem" href="{% url 'overview' c.pk %}"><b>{{ c.name }}</b><br><span class="muted">{{ c.location }}</span></a>
+  {% endfor %}
 </section>
 {% endif %}
-
-<section class="grid three" style="margin-top:1.25rem">
-  <div class="card"><h3>📅 Automatic schedules</h3><p class="muted">Teams, opponents, times and courts are worked out for every level and division at once.</p></div>
-  <div class="card"><h3>✅ Trusted scores</h3><p class="muted">Scores entered by players count only after the other team confirms them.</p></div>
-  <div class="card"><h3>🏆 Brackets</h3><p class="muted">Round-robin seeds feed straight into the elimination bracket.</p></div>
-</section>
-{% if not user.is_authenticated %}<p style="text-align:center;margin-top:1.5rem">Running a league? <a href="{% url 'signup' %}?type=organizer">Create an organizer account →</a></p>{% endif %}
 {% endblock %}

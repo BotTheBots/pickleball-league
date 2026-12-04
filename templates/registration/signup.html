@@ -14,7 +14,13 @@
       <span class="helptext">{{ form.account_type.help_text }}</span>
       {{ form.account_type.errors }}
     </div>
-    {% for f in form %}{% if f.name != "account_type" %}
+    {% for f in form %}{% if f.name == "gender" %}
+      <div class="player-only">
+        <label>Gender</label>
+        <div class="choice-cards">{% for radio in f %}<label for="{{ radio.id_for_label }}">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}</div>
+        <span class="helptext">{{ f.help_text }}</span>{{ f.errors }}
+      </div>
+    {% elif f.name != "account_type" %}
       <div>{{ f.label_tag }}{% if f.help_text %}<span class="helptext">{{ f.help_text|safe }}</span>{% endif %}{{ f }}{{ f.errors }}</div>
     {% endif %}{% endfor %}
     <input type="hidden" name="next" value="{{ next }}">

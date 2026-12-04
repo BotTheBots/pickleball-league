@@ -5,7 +5,7 @@ from . import views
 urlpatterns = [
     path("", views.home, name="home"),
     path("join/<str:code>/", views.join, name="join"),
-    path("join/<str:code>/claim/<int:player_id>/", views.claim, name="claim"),
+    path("join/<str:code>/confirm/", views.join_confirm, name="join_confirm"),
     path("qr/<str:code>.svg", views.qr_svg, name="qr"),
     path("me/", views.player_dashboard, name="player_dashboard"),
     path("me/stats/", views.player_stats, name="player_stats"),

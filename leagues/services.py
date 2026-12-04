@@ -164,3 +164,51 @@ def effective_caps(competition):
     """Court cap per division: the admin's value, or the suggestion when left at 0."""
     suggested = suggest_court_split(competition)
     return {d.pk: (d.court_cap or suggested.get(d.pk) or 1) for d in competition.divisions.all()}
+
+
+def auto_team_name(team):
+    """Rename a team after its players, e.g. "Dave & Pat"."""
+    members = list(team.players.order_by("pk"))
+    if len(members) == 2:
+        team.name = _team_name(*members)
+        team.save(update_fields=["name"])
+    return team.name
+
+
+class JoinError(Exception):
+    pass
+
+
+def join_roster(user, division, gender=""):
+    """Put a player account on a division's roster under its first + last name.
+
+    If the organizer already added someone with exactly that name who isn't linked to an
+    account yet, that roster entry is linked instead of making a duplicate.
+    Returns (player, created).
+    """
+    from .models import Profile
+
+    name = user.get_full_name().strip() or user.username
+    profile, _ = Profile.objects.get_or_create(user=user, defaults={"role": Profile.PLAYER})
+    if gender and not profile.gender:
+        profile.gender = gender
+        profile.save(update_fields=["gender"])
+    gender = profile.gender or division.allowed_gender() or ""
+    if not gender:
+        raise JoinError("Choose your gender so you can be placed in this division.")
+    problem = validate_player_for_division(division, gender)
+    if problem:
+        raise JoinError(f"You can't join: {problem}.")
+
+    with transaction.atomic():
+        if division.players.filter(user=user).exists():
+            raise JoinError("You're already on this roster.")
+        existing = division.players.select_for_update().filter(name__iexact=name).first()
+        if existing:
+            if existing.user_id:
+                raise JoinError(f"Someone named {name} is already on this roster. "
+                                "Ask the organizer to sort it out.")
+            existing.user = user
+            existing.save(update_fields=["user"])
+            return existing, False
+        return Player.objects.create(division=division, name=name, gender=gender, user=user), True
