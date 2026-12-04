@@ -19,7 +19,7 @@
           {% csrf_token %}<button class="btn small primary">⚄ {% if teams %}Re-generate{% else %}Generate{% endif %} teams</button></form></div>
       {% if division.kind == 'mixed' %}<p class="muted" style="font-size:.88rem">Each team gets one man and one woman.</p>{% endif %}
       {% for t in teams %}
-        <a class="team-chip" href="{% url 'team_edit' division.pk t.pk %}"><b>{{ t.name }}</b> <span class="muted">· {{ t.member_names|default:"empty" }}</span> ✎</a>
+        <a class="team-chip" href="{% url 'team_edit' division.pk t.pk %}"><b>{{ t.name }}</b> <span class="muted">· {{ t.member_names|default:"empty" }}</span>{% if t.players.all|length < 2 %} <span class="badge status-pending">Needs a sub</span>{% endif %} ✎</a>
       {% empty %}<p class="muted">No teams yet. Add players, then generate teams. Teams stay the same for the whole season.</p>{% endfor %}
     </div>
     {% endif %}
@@ -27,15 +27,18 @@
     <div class="card flush">
       <div class="card-head" style="padding:1rem 1rem .25rem"><h2>Players ({{ players|length }})</h2></div>
       <div class="table-wrap"><table>
-        <tr><th>Name</th>{% if not division.is_scramble %}<th>Team</th>{% endif %}<th>Joined</th><th></th></tr>
+        <tr><th>Name</th>{% if not division.is_scramble %}<th>Team</th>{% endif %}<th>Status</th><th></th></tr>
         {% for p in players %}
           <tr>
             <td><b>{{ p.name }}</b> <span class="muted">{{ p.gender }}</span></td>
             {% if not division.is_scramble %}<td>{{ p.team.name|default:"—" }}</td>{% endif %}
-            <td>{% if p.claimed %}<span class="badge status-final">Claimed</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if p.withdrawn %}<span class="badge status-disputed">Withdrawn</span>{% elif p.claimed %}<span class="badge status-final">Joined</span>{% else %}<span class="muted" title="Added by an organizer; not linked to a player account yet">Added</span>{% endif %}</td>
             <td class="num" style="white-space:nowrap">
-              {% if p.claimed %}<form class="inline" method="post" action="{% url 'player_release' division.pk p.pk %}">{% csrf_token %}<button class="btn small" title="Let them pick their name again, e.g. on a new phone">Release name</button></form>{% endif %}
-              <form class="inline" method="post" action="{% url 'player_delete' division.pk p.pk %}" data-confirm="Remove {{ p.name }}?">{% csrf_token %}<button class="btn small danger">✕</button></form>
+              {% if p.withdrawn %}
+                <form class="inline" method="post" action="{% url 'player_reinstate' division.pk p.pk %}">{% csrf_token %}<button class="btn small">Reinstate</button></form>
+              {% else %}
+                <form class="inline" method="post" action="{% url 'player_delete' division.pk p.pk %}" data-confirm="Remove {{ p.name }} from this division? If they've already played, they're kept in past results as withdrawn.">{% csrf_token %}<button class="btn small danger">Remove</button></form>
+              {% endif %}
             </td>
           </tr>
         {% empty %}<tr><td colspan="4" class="muted">No players yet.</td></tr>{% endfor %}

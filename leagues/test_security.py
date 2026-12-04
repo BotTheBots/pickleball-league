@@ -33,7 +33,7 @@ class SecurityTests(TestCase):
                 f"/d/{d.pk}/teams/{team.pk}/", f"/qr/{d.join_code}.svg"]
         posts = [f"/c/{c.pk}/delete/", f"/c/{c.pk}/divisions/", f"/d/{d.pk}/delete/",
                  f"/d/{d.pk}/teams/generate/", f"/d/{d.pk}/availability/",
-                 f"/d/{d.pk}/players/{player.pk}/delete/", f"/d/{d.pk}/players/{player.pk}/release/",
+                 f"/d/{d.pk}/players/{player.pk}/delete/", f"/d/{d.pk}/players/{player.pk}/reinstate/",
                  f"/d/{d.pk}/bracket/generate/", f"/game/{game.pk}/admin/"]
         return gets, posts
 
@@ -77,15 +77,11 @@ class SecurityTests(TestCase):
         self.assertNotRegex(html, r"\son(click|submit|load)=")
         self.assertIsNone(re.search(r"<script(?![^>]*\ssrc=)[^>]*>", html), "inline <script> found")
 
-    def test_released_name_is_unlinked_from_the_account(self):
-        phone, me = player_client("pat")
-        phone.post(f"/join/{self.div.join_code}/confirm/")
-        player = self.div.players.get(user=me)
-        self.assertContains(phone.get("/me/"), self.comp.name)
+    def test_there_is_no_release_name_button(self):
         self.client.login(username="demo", password="pickleball")
-        self.client.post(f"/d/{self.div.pk}/players/{player.pk}/release/")
-        self.assertContains(phone.get("/me/"), "haven't joined a league yet")
-        self.assertEqual(phone.get(f"/c/{self.comp.pk}/schedule/").status_code, 403)
+        self.assertNotContains(self.client.get(f"/d/{self.div.pk}/"), "Release name")
+        p = self.div.players.first()
+        self.assertEqual(self.client.post(f"/d/{self.div.pk}/players/{p.pk}/release/").status_code, 404)
 
     def test_one_roster_spot_per_account_per_division(self):
         c, me = player_client("pat")

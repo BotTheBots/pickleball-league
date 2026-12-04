@@ -91,6 +91,17 @@ class Game(models.Model):
     def start_time(self):
         return self.session.slot_time(self.slot)
 
+    def needs_sub(self, side=None):
+        """A team game where a player withdrew and no substitute has been added yet."""
+        if self.status != self.SCHEDULED or not (self.team_a_id or self.team_b_id):
+            return False
+        sides = [side] if side else ["A", "B"]
+        return any(len(self.side_players(s)) < 2 for s in sides)
+
+    @property
+    def needs_sub_any(self):
+        return self.needs_sub()
+
     @property
     def is_best_of_three(self):
         return self.rounds_count == 3

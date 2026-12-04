@@ -54,7 +54,7 @@ def division_standings(division, sort="wins"):
     rows = {}
     if division.is_scramble:
         for p in division.players.all():
-            rows[p.pk] = Row(p.pk, p.name)
+            rows[p.pk] = Row(p.pk, p.name, "withdrawn" if p.withdrawn else "")
         for g in games:
             flipped = [[b, a] for a, b in g.scores]
             for pk in (g.a1_id, g.a2_id):

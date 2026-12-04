@@ -25,7 +25,7 @@ from scoring.standings import division_standings
 from . import access, security
 from .forms import CompetitionForm, CourtCapsForm, PlayerForm, RosterForm, SignupForm, TeamForm
 from .models import Competition, Division, Player, is_organizer, is_player
-from .services import (JoinError, account_deletion_plan, delete_account, generate_teams, import_roster, join_roster, suggest_court_split,
+from .services import (JoinError, account_deletion_plan, delete_account, reinstate_player, remove_player, generate_teams, import_roster, join_roster, suggest_court_split,
                        validate_player_for_division)
 
 
@@ -147,6 +147,20 @@ def player_home(request, players):
 
 
 @access.player_required
+@require_POST
+def player_leave(request, player_id):
+    player = get_object_or_404(Player.objects.select_related("division__competition"),
+                               pk=player_id, user=request.user, withdrawn=False)
+    comp = player.division.competition
+    if remove_player(player) == "deleted":
+        messages.info(request, f"You left {comp.name}. Your name was taken off the roster.")
+    else:
+        messages.info(request, f"You left {comp.name}. Your past results stay in your stats; "
+                               "you won't be scheduled for more games.")
+    return redirect("player_dashboard")
+
+
+@access.player_required
 def player_stats(request):
     comp_filter = request.GET.get("competition")
     comp_id = int(comp_filter) if comp_filter and comp_filter.isdigit() else None
@@ -158,7 +172,7 @@ def player_stats(request):
 def account(request):
     """Account details and account deletion (password required)."""
     user = request.user
-    handed, deleted = account_deletion_plan(user)
+    handed, read_only = account_deletion_plan(user)
     error = None
     if request.method == "POST" and request.POST.get("action") == "delete":
         if user.is_superuser:
@@ -176,7 +190,7 @@ def account(request):
     return render(request, "leagues/account.html", {
         "role": "organizer" if is_organizer(user) else "player",
         "entries": Player.objects.filter(user=user).select_related("division__competition"),
-        "handed": handed, "deleted": deleted, "error": error,
+        "handed": handed, "read_only": read_only, "error": error,
     })
 
 
@@ -410,18 +424,27 @@ def division_detail(request, pk):
 @login_required
 @require_POST
 def player_delete(request, pk, player_id):
+    """Organizer removes a player. Anyone who already played is kept as 'withdrawn'."""
     division = access.admin_division(request, pk)
-    get_object_or_404(Player, pk=player_id, division=division).delete()
-    messages.info(request, "Player removed.")
+    player = get_object_or_404(Player, pk=player_id, division=division)
+    outcome = remove_player(player)
+    if outcome == "deleted":
+        messages.info(request, f"{player.name} was removed from the roster.")
+    else:
+        messages.info(request, f"{player.name} has played, so they're marked withdrawn: past results stay, "
+                               "upcoming games no longer include them."
+                      + ("" if division.is_scramble else " Their team needs a substitute: click the team to add one."))
     return redirect("division_detail", pk=division.pk)
 
 
 @login_required
 @require_POST
-def player_release(request, pk, player_id):
+def player_reinstate(request, pk, player_id):
     division = access.admin_division(request, pk)
-    Player.objects.filter(pk=player_id, division=division).update(user=None)
-    messages.success(request, "Name released. It's no longer linked to that account and can be picked again.")
+    player = get_object_or_404(Player, pk=player_id, division=division, withdrawn=True)
+    reinstate_player(player)
+    messages.success(request, f"{player.name} is back on the roster. Add them to a team or re-generate the "
+                              "schedule to give them games.")
     return redirect("division_detail", pk=division.pk)
 
 

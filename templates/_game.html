@@ -14,5 +14,6 @@
       {% if g.is_best_of_three %}<span class="muted">{{ g.score_summary }}</span>{% endif %}
     {% endif %}
     {% if g.status != 'scheduled' %}<div><span class="badge status-{{ g.status }}">{{ g.get_status_display }}</span></div>{% endif %}
+    {% if g.needs_sub_any %}<div><span class="badge status-pending">Needs a sub</span></div>{% endif %}
   </div>
 </a>

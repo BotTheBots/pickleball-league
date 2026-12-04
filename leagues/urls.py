@@ -9,6 +9,7 @@ urlpatterns = [
     path("qr/<str:code>.svg", views.qr_svg, name="qr"),
     path("me/", views.player_dashboard, name="player_dashboard"),
     path("me/stats/", views.player_stats, name="player_stats"),
+    path("me/leave/<int:player_id>/", views.player_leave, name="player_leave"),
     path("account/", views.account_home, name="account_home"),
     path("account/settings/", views.account, name="account"),
     path("c/<int:pk>/view/", views.overview, name="overview"),
@@ -29,5 +30,5 @@ urlpatterns = [
     path("d/<int:pk>/teams/<int:team_id>/", views.team_edit, name="team_edit"),
     path("d/<int:pk>/availability/", views.availability, name="availability"),
     path("d/<int:pk>/players/<int:player_id>/delete/", views.player_delete, name="player_delete"),
-    path("d/<int:pk>/players/<int:player_id>/release/", views.player_release, name="player_release"),
+    path("d/<int:pk>/players/<int:player_id>/reinstate/", views.player_reinstate, name="player_reinstate"),
 ]

@@ -76,7 +76,9 @@ class Competition(models.Model):
     bracket_format = models.PositiveSmallIntegerField(choices=BRACKET_CHOICES, default=BO1)
 
     spectator_code = models.CharField(max_length=8, unique=True, editable=False)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+    # Empty when the organizer deleted their account and no co-admin could take over: the
+    # competition then stays visible (results, standings, player stats) but is read-only.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                               related_name="owned_competitions")
     co_admins = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True,
                                        related_name="co_admin_competitions")
@@ -124,9 +126,14 @@ class Competition(models.Model):
         """Today's date where the league plays."""
         return timezone.localdate(timezone=zoneinfo.ZoneInfo(self.time_zone))
 
+    @property
+    def read_only(self):
+        """No organizer left (their account was deleted and there was no co-admin)."""
+        return self.owner_id is None
+
     def is_admin(self, user):
         """Admins and co-admins have exactly the same rights."""
-        if not user.is_authenticated:
+        if not user.is_authenticated or self.read_only:
             return False
         return self.owner_id == user.id or self.co_admins.filter(pk=user.pk).exists()
 
@@ -238,6 +245,8 @@ class Player(models.Model):
     # the same account across every league and tournament, which is what builds their history.
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="player_entries")
+    # Left (or was removed) after playing: kept for past results and stats, out of future games.
+    withdrawn = models.BooleanField(default=False)
     unavailable_sessions = models.ManyToManyField("scheduling.Session", blank=True,
                                                   related_name="unavailable_players")
 

@@ -8,6 +8,7 @@
     </div>
   </div>
   {% if role == "spectator" %}<div class="actions"><span class="badge">Spectator · view only</span></div>{% endif %}
+  {% if competition.read_only %}<div class="actions"><span class="badge" title="The organizer's account was deleted. Results and standings are kept, but nothing can be changed.">Read-only · no organizer</span></div>{% endif %}
 </div>
 <nav class="tabs">
   <a href="{% url 'overview' competition.pk %}" class="{% if tab == 'overview' %}active{% endif %}">Overview</a>

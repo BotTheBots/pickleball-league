@@ -241,7 +241,7 @@ def build_plan(competition, seed=None):
     per_div_games, per_div_sitting = {}, {}
     for d in divisions:
         if d.is_scramble:
-            players = list(d.players.all())
+            players = list(d.players.filter(withdrawn=False))
             if len(players) < 4:
                 if players:
                     warnings.append(f"{d}: needs at least 4 players for scramble (has {len(players)}).")
@@ -249,9 +249,12 @@ def build_plan(competition, seed=None):
             games, sitting = scramble_games(d, players, sessions, unavailable, rng)
         else:
             teams = [_TeamView(t) for t in d.teams.all()]
-            unpaired = [p.name for p in d.players.all() if p.team_id is None]
+            unpaired = [p.name for p in d.players.filter(withdrawn=False) if p.team_id is None]
             if unpaired:
-                warnings.append(f"{d}: {', '.join(unpaired)} not on a team yet — generate teams first.")
+                warnings.append(f"{d}: {', '.join(unpaired)} not on a team yet — generate teams or edit a team.")
+            short = [t.name for t in teams if len(t.members) < 2]
+            if short:
+                warnings.append(f"{d}: {', '.join(short)} needs a substitute (a player withdrew).")
             if len(teams) < 2:
                 if d.players.exists():
                     warnings.append(f"{d}: needs at least 2 teams to schedule games.")

@@ -38,19 +38,26 @@ class DeleteAccountTests(TestCase):
         self.assertEqual(entry.name, "Pat Player")
         self.assertIn("/accounts/login/", c.get("/me/")["Location"])   # logged out
 
-    def test_organizer_deletion_hands_over_or_deletes(self):
+    def test_organizer_deletion_never_deletes_a_league(self):
         helper_client, helper = organizer_client("helper")
         self.comp.co_admins.add(helper)
         lonely = Competition.objects.create(name="Lonely", owner=self.org, start_date="2026-01-01")
         page = self.org_client.get("/account/settings/")
         self.assertContains(page, "Kept → ")
-        self.assertContains(page, "Lonely")
+        self.assertContains(page, "read-only")
         self.delete(self.org_client)
+        # A co-admin takes over and can keep editing
         self.comp.refresh_from_db()
         self.assertEqual(self.comp.owner, helper)
         self.assertFalse(self.comp.co_admins.filter(pk=helper.pk).exists())
-        self.assertFalse(Competition.objects.filter(pk=lonely.pk).exists())
         self.assertEqual(helper_client.get(f"/c/{self.comp.pk}/").status_code, 200)
+        # No co-admin: the league stays, read-only, and is still viewable
+        lonely.refresh_from_db()
+        self.assertTrue(lonely.read_only)
+        self.assertFalse(lonely.is_admin(helper))
+        self.client.get(f"/join/{lonely.spectator_code}/")
+        r = self.client.get(f"/c/{lonely.pk}/view/")
+        self.assertContains(r, "Read-only")
 
     def test_superuser_cannot_be_deleted_here(self):
         admin = User.objects.create_superuser("root", "root@example.com", PASSWORD)

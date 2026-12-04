@@ -44,6 +44,7 @@
           <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
             <b>{{ p.division.competition.name }}</b>
             <span class="badge kind-{{ p.division.kind }}">{{ p.division }}</span>
+            {% if p.withdrawn %}<span class="badge">Left</span>{% endif %}
           </div>
           <div class="muted" style="font-size:.88rem;margin-top:.25rem">
             {% if p.team %}Team {{ p.team.name }} · {% endif %}

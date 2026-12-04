@@ -146,7 +146,7 @@ class TeamForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        qs = self.instance.division.players.all()
+        qs = self.instance.division.players.filter(withdrawn=False)
         self.fields["player_1"].queryset = qs
         self.fields["player_2"].queryset = qs
         members = list(self.instance.players.all())

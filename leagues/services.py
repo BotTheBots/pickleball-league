@@ -88,7 +88,7 @@ def generate_teams(division, seed=None):
     if division.is_scramble:
         return []
 
-    players = list(division.players.all())
+    players = list(division.players.filter(withdrawn=False))
     pairs, leftover = [], []
     if division.kind == Division.MIXED:
         men = [p for p in players if p.gender == "M"]
@@ -113,14 +113,14 @@ def generate_teams(division, seed=None):
 def simultaneous_need(division):
     """How many courts a division could fill at once."""
     if division.is_scramble:
-        return division.players.count() // 4
+        return division.players.filter(withdrawn=False).count() // 4
     return division.teams.count() // 2
 
 
 def nightly_games(division):
     """How many games this division plays in one night (its workload)."""
     if division.is_scramble:
-        n = division.players.count()
+        n = division.players.filter(withdrawn=False).count()
         return -(-n * (n - 1) // 4) if n >= 4 else 0   # everyone partners everyone once
     return (division.teams.count() // 2) * division.games_per_session
 
@@ -201,7 +201,10 @@ def join_roster(user, division, gender=""):
         raise JoinError(f"You can't join: {problem}.")
 
     with transaction.atomic():
-        if division.players.filter(user=user).exists():
+        mine = division.players.filter(user=user).first()
+        if mine and mine.withdrawn:
+            raise JoinError("You left this league. Ask the organizer if you'd like to be reinstated.")
+        if mine:
             raise JoinError("You're already on this roster.")
         existing = division.players.select_for_update().filter(name__iexact=name).first()
         if existing:
@@ -217,28 +220,79 @@ def join_roster(user, division, gender=""):
 def account_deletion_plan(user):
     """What deleting this account would do to the competitions it owns.
 
-    Returns (handed_over, deleted): lists of (competition, new_owner or None). A competition
-    with a co-admin is handed to its longest-standing co-admin; one without is deleted.
+    Returns (handed_over, read_only): a competition with a co-admin is handed to its
+    longest-standing co-admin; one without becomes read-only. Nothing is ever deleted, so
+    results, standings and every player's stats stay intact.
     """
     from .models import Competition
 
-    handed, deleted = [], []
+    handed, read_only = [], []
     for comp in Competition.objects.filter(owner=user).prefetch_related("co_admins"):
         heir = comp.co_admins.exclude(pk=user.pk).order_by("pk").first()
-        (handed if heir else deleted).append((comp, heir))
-    return handed, deleted
+        (handed if heir else read_only).append((comp, heir))
+    return handed, read_only
 
 
 @transaction.atomic
 def delete_account(user):
-    """Delete an account. Roster entries stay (unlinked) so past results and standings are intact."""
-    handed, deleted = account_deletion_plan(user)
+    """Delete an account without touching any results.
+
+    * Player: roster entries stay (unlinked), so past results and standings are intact.
+    * Organizer: each league goes to a co-admin, or becomes read-only if there is none.
+    """
+    handed, read_only = account_deletion_plan(user)
     for comp, heir in handed:
         comp.owner = heir
         comp.save(update_fields=["owner"])
         comp.co_admins.remove(heir)
-    for comp, _ in deleted:
-        comp.delete()
+    # read-only leagues: owner becomes empty automatically when the user is deleted (SET_NULL)
     Player.objects.filter(user=user).update(user=None)
     user.delete()
-    return handed, deleted
+    return handed, read_only
+
+
+def has_played(player):
+    """True once the player is in a match that has a score (final, pending or disputed)."""
+    from django.db.models import Q
+
+    from scheduling.models import Game
+    return (Game.objects.filter(Q(a1=player) | Q(a2=player) | Q(b1=player) | Q(b2=player))
+            .exclude(status=Game.SCHEDULED).exists())
+
+
+@transaction.atomic
+def remove_player(player):
+    """A player leaves, or the organizer removes them.
+
+    * Never played: the roster entry is deleted.
+    * Has played: marked withdrawn. Past results, standings and their stats stay; they're taken
+      out of every game that hasn't been played yet.
+    Fixed-team divisions: their team keeps its upcoming games and shows "needs a sub" until the
+    organizer puts another player on the team. Scramble: their upcoming games are removed.
+    Returns "deleted" or "withdrawn".
+    """
+    from django.db.models import Q
+
+    from scheduling.models import Game
+
+    upcoming = (Game.objects.filter(status=Game.SCHEDULED)
+                .filter(Q(a1=player) | Q(a2=player) | Q(b1=player) | Q(b2=player)))
+    if player.division.is_scramble:
+        upcoming.delete()
+    else:
+        for g in upcoming:
+            for slot in ("a1", "a2", "b1", "b2"):
+                if getattr(g, f"{slot}_id") == player.pk:
+                    setattr(g, slot, None)
+            g.save()
+    if has_played(player):
+        player.withdrawn, player.team = True, None
+        player.save(update_fields=["withdrawn", "team"])
+        return "withdrawn"
+    player.delete()
+    return "deleted"
+
+
+def reinstate_player(player):
+    player.withdrawn = False
+    player.save(update_fields=["withdrawn"])

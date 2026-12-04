@@ -29,12 +29,12 @@
           <p><b>Handed over to a co-admin</b> (they become the organizer):</p>
           <ul>{% for comp, heir in handed %}<li>{{ comp.name }} → {{ heir|display_name }}</li>{% endfor %}</ul>
         {% endif %}
-        {% if deleted %}
-          <div class="callout bad" style="margin-bottom:.75rem"><b>Deleted with your account</b> (no co-admin to take over), including all their players, schedules and scores:
-            <ul style="margin:.3rem 0 0">{% for comp, _ in deleted %}<li>{{ comp.name }}</li>{% endfor %}</ul>
-            To keep one, add a co-admin to it first.</div>
+        {% if read_only %}
+          <p><b>Kept as read-only</b> (no co-admin to take over). Results, standings and every player's stats stay; nobody will be able to edit them:</p>
+          <ul>{% for comp, _ in read_only %}<li>{{ comp.name }}</li>{% endfor %}</ul>
+          <p class="muted" style="font-size:.88rem">To let someone keep running one, add them as a co-admin first.</p>
         {% endif %}
-        {% if not handed and not deleted %}<p class="muted">You don't own any leagues or tournaments.</p>{% endif %}
+        {% if not handed and not read_only %}<p class="muted">You don't own any leagues or tournaments.</p>{% endif %}
       {% endif %}
 
       {% if error %}<div class="callout bad" style="margin-bottom:.75rem">{{ error }}</div>{% endif %}
