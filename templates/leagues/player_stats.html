@@ -6,6 +6,53 @@
   <div class="actions"><a class="btn" href="{% url 'player_dashboard' %}">My games</a></div>
 </div>
 
+{% if medals or records %}
+<h2>Trophy case</h2>
+<div class="medal-counts">
+  <div class="medal-count gold"><span class="medal-emoji">🥇</span><b>{{ medal_counts.gold }}</b><span>Gold</span></div>
+  <div class="medal-count silver"><span class="medal-emoji">🥈</span><b>{{ medal_counts.silver }}</b><span>Silver</span></div>
+  <div class="medal-count bronze"><span class="medal-emoji">🥉</span><b>{{ medal_counts.bronze }}</b><span>Bronze</span></div>
+</div>
+{% if medals %}
+  <div class="medal-list">
+    {% for m in medals %}
+      <a class="medal-card {{ m.medal }}" href="{% url 'standings' m.entry.division.competition.pk %}?division={{ m.entry.division.pk }}#{{ m.standings_url_fragment }}">
+        <span class="medal-emoji big">{% if m.medal == "gold" %}🥇{% elif m.medal == "silver" %}🥈{% else %}🥉{% endif %}</span>
+        <span><b>{{ m.entry.division.competition.name }}</b><br>
+          <span class="muted" style="font-size:.85rem">{{ m.entry.division }} · {{ m.how }} · {{ m.entry.division.competition.start_date|date:"M Y" }}</span></span>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="muted">No medals yet. Finish in the top 3 of a league, or reach the final four of a bracket.</p>
+{% endif %}
+{% endif %}
+
+{% if ongoing %}
+<h2 style="margin-top:1.25rem">Where you stand now</h2>
+<div class="focus-grid">
+  {% for o in ongoing %}
+    <a class="focus-card" href="{% url 'standings' o.entry.division.competition.pk %}?division={{ o.entry.division.pk }}#{{ o.standings_url_fragment }}" title="Open the full standings at your row">
+      <div class="focus-head">
+        <b>{{ o.entry.division.competition.name }}</b>
+        <span class="badge kind-{{ o.entry.division.kind }}">{{ o.entry.division }}</span>
+      </div>
+      <div class="focus-rank">{% if o.rank %}<b>{{ o.rank }}</b> of {{ o.out_of }}{% else %}Not ranked yet{% endif %}</div>
+      <div class="focus-box">
+        {% for row, d in o.window %}
+          <div class="focus-row {% if d == 0 %}me{% elif d == 1 or d == -1 %}near{% else %}far{% endif %}">
+            <span class="focus-pos">{{ row.rank }}</span>
+            <span class="focus-name">{{ row.name }}</span>
+            <span class="focus-stat">{{ row.wins }}–{{ row.losses }} · {{ row.points_for }} pts</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="focus-more">See full standings →</div>
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if not career.played %}
   <div class="card empty-state"><div class="icon">📈</div>
     <p>No finished matches yet. Your stats and progress appear here once your first score is final.</p>
@@ -42,7 +89,7 @@
 <div class="card flush" style="margin-bottom:1.25rem">
   <div class="table-wrap"><table>
     <tr><th>Competition</th><th>Division</th><th>{% if records.0.entry.division.is_scramble %}Played as{% else %}Team / name{% endif %}</th>
-      <th class="num">Rank</th><th class="num">W–L</th><th class="num">Points</th><th class="num">Win %</th></tr>
+      <th class="num">Rank</th><th class="num">W–L</th><th class="num">Points</th><th class="num">Win %</th><th>Result</th></tr>
     {% for r in records %}
       <tr>
         <td><a href="{% url 'overview' r.entry.division.competition.pk %}"><b>{{ r.entry.division.competition.name }}</b></a><br>
@@ -53,6 +100,7 @@
         <td class="num">{{ r.totals.wins }}–{{ r.totals.losses }}</td>
         <td class="num">{{ r.totals.points_for }}</td>
         <td class="num">{% if r.totals.played %}{{ r.totals.win_pct }}%{% else %}—{% endif %}</td>
+        <td style="white-space:nowrap">{% if r.result.medal == "gold" %}🥇 Gold{% elif r.result.medal == "silver" %}🥈 Silver{% elif r.result.medal == "bronze" %}🥉 Bronze{% elif r.result.status == "ongoing" %}<span class="muted">In progress</span>{% elif r.result.status == "finished" %}<span class="muted">Finished</span>{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>
     {% endfor %}
   </table></div>

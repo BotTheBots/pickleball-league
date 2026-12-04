@@ -28,7 +28,7 @@
     <tr><th>#</th><th>{% if current.is_scramble %}Player{% else %}Team{% endif %}</th>
       <th class="num">Played</th><th class="num">W</th><th class="num">L</th><th class="num">Points</th></tr>
     {% for r in rows %}
-      <tr class="{% if r.key in my_keys %}mine{% endif %}{% if advance and forloop.counter == advance %} cutoff{% endif %}">
+      <tr id="row-{{ r.key }}" class="{% if r.key in my_keys %}mine{% endif %}{% if advance and forloop.counter == advance %} cutoff{% endif %}">
         <td class="rank">{{ r.rank }}</td>
         <td><b>{{ r.name }}</b>{% if r.detail %}<br><span class="muted" style="font-size:.82rem">{{ r.detail }}</span>{% endif %}</td>
         <td class="num">{{ r.played }}</td><td class="num"><b>{{ r.wins }}</b></td><td class="num">{{ r.losses }}</td>

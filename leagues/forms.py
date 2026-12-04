@@ -17,7 +17,7 @@ class CompetitionForm(forms.ModelForm):
     class Meta:
         model = Competition
         fields = ["name", "kind", "location", "start_date", "weeks", "start_time", "end_time",
-                  "game_minutes", "num_courts", "time_zone", "allow_player_scores", "playoffs", "playoff_night", "advance_count",
+                  "game_minutes", "num_courts", "time_zone", "allow_player_scores", "playoffs", "playoff_night", "advance_count", "bronze_rule",
                   "bracket_format", "notes"]
         widgets = {
             "start_date": DateInput(), "start_time": TimeInput(), "end_time": TimeInput(),
@@ -28,6 +28,7 @@ class CompetitionForm(forms.ModelForm):
             "num_courts": "Courts available", "time_zone": "Time zone", "allow_player_scores": "Players can enter scores",
             "advance_count": "Teams advancing", "bracket_format": "Bracket / playoff matches",
             "playoffs": "End-of-season playoffs", "playoff_night": "Play playoffs on an extra night",
+            "bronze_rule": "Bronze medal",
         }
 
     def clean(self):
@@ -187,9 +188,10 @@ class PlayoffForm(forms.ModelForm):
     """Turn on end-of-season playoffs for a league (at the start or once the season is done)."""
     class Meta:
         model = Competition
-        fields = ["advance_count", "bracket_format", "playoff_night"]
+        fields = ["advance_count", "bracket_format", "bronze_rule", "playoff_night"]
         labels = {"advance_count": "Teams advancing from each division",
-                  "bracket_format": "Playoff matches", "playoff_night": "Play playoffs on an extra night"}
+                  "bracket_format": "Playoff matches", "playoff_night": "Play playoffs on an extra night",
+                  "bronze_rule": "Bronze medal"}
 
     def clean_advance_count(self):
         n = self.cleaned_data["advance_count"]

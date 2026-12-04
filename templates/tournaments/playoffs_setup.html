@@ -20,6 +20,7 @@
       <div class="form-grid">
         <div>{{ form.advance_count.label_tag }}<span class="helptext">e.g. 4 = semifinals and a final</span>{{ form.advance_count }}{{ form.advance_count.errors }}</div>
         <div>{{ form.bracket_format.label_tag }}<span class="helptext">Single game, or best 2 out of 3</span>{{ form.bracket_format }}</div>
+        <div class="full">{{ form.bronze_rule.label_tag }}<span class="helptext">{{ form.bronze_rule.help_text }}</span>{{ form.bronze_rule }}</div>
       </div>
       <div>{{ form.playoff_night }} {{ form.playoff_night.label_tag }}
         <span class="helptext">On: a separate playoff night one week after the last week. Off: playoff games are played right after the last week's games.</span></div>

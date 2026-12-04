@@ -76,6 +76,11 @@ class Competition(models.Model):
     advance_count = models.PositiveSmallIntegerField(
         default=4, help_text="How many teams per division advance to the bracket.")
     bracket_format = models.PositiveSmallIntegerField(choices=BRACKET_CHOICES, default=BO1)
+    BRONZE_BOTH, BRONZE_BETTER_SEED = "both", "better_seed"
+    BRONZE_CHOICES = [(BRONZE_BOTH, "Both semifinal losers get bronze"),
+                      (BRONZE_BETTER_SEED, "Only the better-seeded semifinal loser gets bronze")]
+    bronze_rule = models.CharField(max_length=12, choices=BRONZE_CHOICES, default=BRONZE_BOTH,
+                                   help_text="There's no 3rd-place match, so who gets the bronze medal?")
 
     spectator_code = models.CharField(max_length=8, unique=True, editable=False)
     # Empty when the organizer deleted their account and no co-admin could take over: the

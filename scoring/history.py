@@ -11,6 +11,7 @@ from django.db.models import Q
 from leagues.models import Player
 from scheduling.models import Game
 
+from .medals import entry_result, medal_summary
 from .standings import division_standings
 
 
@@ -74,6 +75,7 @@ class CompetitionRecord:
     rank: int | None
     out_of: int
     totals: Totals = field(default_factory=Totals)
+    result: object = None        # medals.EntryResult: medal if finished, current standing if not
 
 
 def _matches(entries):
@@ -113,7 +115,8 @@ def player_history(user, competition_id=None):
         standings = division_standings(e.division)
         key = e.pk if e.division.is_scramble else e.team_id
         row = next((r for r in standings if r.key == key), None)
-        rec = CompetitionRecord(entry=e, rank=row.rank if row else None, out_of=len(standings))
+        rec = CompetitionRecord(entry=e, rank=row.rank if row else None, out_of=len(standings),
+                                result=entry_result(e))
         for m in matches:
             if m.entry.pk == e.pk:
                 rec.totals.add(m)
@@ -134,5 +137,8 @@ def player_history(user, competition_id=None):
 
     shown = [m for m in matches if competition_id is None or m.competition.pk == competition_id]
     competitions = list(OrderedDict((e.division.competition.pk, e.division.competition) for e in entries).values())
+    medals = [r.result for r in records if r.result.medal]
+    ongoing = [r.result for r in records if r.result.status == "ongoing"]
     return {"entries": entries, "matches": shown, "career": career, "records": records,
-            "progress": progress, "competitions": competitions}
+            "progress": progress, "competitions": competitions,
+            "medals": medals, "medal_counts": medal_summary(medals), "ongoing": ongoing}

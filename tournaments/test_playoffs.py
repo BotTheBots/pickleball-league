@@ -65,7 +65,7 @@ class PlayoffTests(TestCase):
     def test_add_playoffs_at_end_on_extra_night(self):
         self.finish_season()
         r = self.client.post(f"/c/{self.comp.pk}/playoffs/", {
-            "action": "enable", "advance_count": 4, "bracket_format": 3, "playoff_night": "on"})
+            "action": "enable", "advance_count": 4, "bracket_format": 3, "bronze_rule": "both", "playoff_night": "on"})
         self.assertRedirects(r, f"/c/{self.comp.pk}/bracket/")
         self.comp.refresh_from_db()
         self.assertTrue(self.comp.playoffs)
