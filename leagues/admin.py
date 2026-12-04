@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Competition, Division, Player, Team
+from .models import Competition, Division, Player, Profile, Team
 
 
 @admin.register(Competition)
@@ -19,5 +19,11 @@ admin.site.register(Team)
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ["name", "gender", "division", "team", "claimed"]
-    list_filter = ["division__competition", "claimed"]
+    list_display = ["name", "gender", "division", "team", "user"]
+    list_filter = ["division__competition"]
+
+
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ["user", "role"]
+    list_filter = ["role"]

@@ -7,6 +7,7 @@ from django.test import TestCase
 from scheduling.models import Game
 
 from .models import Competition, Division, Player
+from .testutils import player_client
 from .services import import_roster
 
 
@@ -67,18 +68,23 @@ class PageSmokeTests(TestCase):
     def test_player_join_flow(self):
         div = Division.objects.get(competition__name="Thursday Night League", kind="mens")
         self.assertEqual(self.client.get("/").status_code, 200)
+        # Without an account the code asks you to log in or sign up
+        r = self.client.get(f"/join/{div.join_code.lower()}/")
+        self.assertContains(r, "Create a player account")
+        self.client, me = player_client("pat")
         r = self.client.get(f"/join/{div.join_code.lower()}/")
         self.assertContains(r, "Which one are you?")
         player = div.players.first()
         self.client.post(f"/join/{div.join_code}/claim/{player.pk}/")
         player.refresh_from_db()
-        self.assertTrue(player.claimed)
-        # Name no longer offered to others
-        other = self.client_class()
+        self.assertEqual(player.user, me)
+        # Name no longer offered to others, and nobody else can claim it
+        other, _ = player_client("sam")
         self.assertNotContains(other.get(f"/join/{div.join_code}/"), f">{player.name}<")
-        # Someone else can't claim it
         other.post(f"/join/{div.join_code}/claim/{player.pk}/")
-        self.assertEqual(other.get("/me/").status_code, 302)
+        player.refresh_from_db()
+        self.assertEqual(player.user, me)
+        self.assertContains(other.get("/me/"), "not in a league yet")
         r = self.client.get("/me/")
         self.assertContains(r, player.name)
         for url in self.pages(div.competition):

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Organizer login{% endblock %}
+{% block title %}Log in{% endblock %}
 {% block content %}
 <div class="card" style="max-width:420px;margin:2rem auto">
-  <h1>Organizer login</h1>
-  <p class="muted">Players don't need an account. They just use their join code.</p>
+  <h1>Log in</h1>
+  <p class="muted">For players and organizers. Spectators don't need an account; just enter the spectator code on the home page.</p>
   <form method="post" class="form">{% csrf_token %}
     {{ form.as_div }}
     <input type="hidden" name="next" value="{{ next }}">
     <button class="btn primary block">Log in</button>
   </form>
-  <p style="margin-top:1rem;text-align:center">New organizer? <a href="{% url 'signup' %}">Create an account</a></p>
+  <p style="margin-top:1rem;text-align:center">New here? <a href="{% url 'signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create an account</a></p>
 </div>
 {% endblock %}

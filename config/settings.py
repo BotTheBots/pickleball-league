@@ -150,7 +150,7 @@ STATIC_ROOT.mkdir(exist_ok=True)
 WHITENOISE_USE_FINDERS = True  # serve static files even with DEBUG off
 
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'dashboard'
+LOGIN_REDIRECT_URL = 'account_home'
 LOGOUT_REDIRECT_URL = 'home'
 
 # Players don't have accounts: their claimed name lives in the session cookie.

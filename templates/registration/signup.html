@@ -1,13 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Organizer sign up{% endblock %}
+{% block title %}Sign up{% endblock %}
 {% block content %}
-<div class="card" style="max-width:460px;margin:2rem auto">
-  <h1>Create an organizer account</h1>
-  <p class="muted">For admins and co-admins who run leagues.</p>
+<div class="card" style="max-width:480px;margin:2rem auto">
+  <h1>Create an account</h1>
+  <p class="muted">Player and organizer accounts are separate. If you organize and also play, make one of each (you can use the same email for both).</p>
   <form method="post" class="form">{% csrf_token %}
-    {{ form.as_div }}
+    {{ form.non_field_errors }}
+    <div>
+      <label>{{ form.account_type.label }}</label>
+      <div class="choice-cards">
+        {% for radio in form.account_type %}<label for="{{ radio.id_for_label }}">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+      </div>
+      <span class="helptext">{{ form.account_type.help_text }}</span>
+      {{ form.account_type.errors }}
+    </div>
+    {% for f in form %}{% if f.name != "account_type" %}
+      <div>{{ f.label_tag }}{% if f.help_text %}<span class="helptext">{{ f.help_text|safe }}</span>{% endif %}{{ f }}{{ f.errors }}</div>
+    {% endif %}{% endfor %}
+    <input type="hidden" name="next" value="{{ next }}">
     <button class="btn primary block">Sign up</button>
   </form>
-  <p style="margin-top:1rem;text-align:center">Already have one? <a href="{% url 'login' %}">Log in</a></p>
+  <p style="margin-top:1rem;text-align:center">Already have one? <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Log in</a></p>
 </div>
 {% endblock %}

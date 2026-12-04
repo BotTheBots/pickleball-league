@@ -9,6 +9,8 @@ from leagues.services import generate_teams
 from scheduling.engine import build_plan, save_plan
 from scheduling.models import Game
 
+from leagues.testutils import player_client
+
 from . import services
 from .standings import division_standings
 
@@ -37,7 +39,7 @@ class ScoreFlowTests(TestCase):
         return client.post(f"/game/{self.game.pk}/", data)
 
     def claim(self, player):
-        c = self.client_class()
+        c, _ = player_client(f"user{player.pk}")
         c.post(f"/join/{self.div.join_code}/claim/{player.pk}/")
         return c
 

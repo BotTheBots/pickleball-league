@@ -8,7 +8,8 @@ urlpatterns = [
     path("join/<str:code>/claim/<int:player_id>/", views.claim, name="claim"),
     path("qr/<str:code>.svg", views.qr_svg, name="qr"),
     path("me/", views.player_dashboard, name="player_dashboard"),
-    path("me/leave/<int:player_id>/", views.leave, name="leave"),
+    path("me/stats/", views.player_stats, name="player_stats"),
+    path("account/", views.account_home, name="account_home"),
     path("c/<int:pk>/view/", views.overview, name="overview"),
 
     path("accounts/signup/", views.signup, name="signup"),

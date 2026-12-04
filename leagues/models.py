@@ -234,10 +234,10 @@ class Player(models.Model):
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES)
     team = models.ForeignKey(Team, on_delete=models.SET_NULL, null=True, blank=True,
                              related_name="players")
-    claimed = models.BooleanField(default=False)
-    # Secret stored on the device that claimed this name. Releasing the name clears it,
-    # which signs that device out.
-    claim_token = models.CharField(max_length=64, blank=True, editable=False)
+    # The player account that picked this roster name (None = not joined yet). One person keeps
+    # the same account across every league and tournament, which is what builds their history.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="player_entries")
     unavailable_sessions = models.ManyToManyField("scheduling.Session", blank=True,
                                                   related_name="unavailable_players")
 
@@ -247,3 +247,42 @@ class Player(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def claimed(self):
+        return self.user_id is not None
+
+
+class Profile(models.Model):
+    """Every account is either a player account or an organizer account.
+
+    They are kept separate on purpose: someone who organizes and also plays uses two accounts
+    (the same email address is allowed once per account type).
+    """
+    PLAYER, ORGANIZER = "player", "organizer"
+    ROLE_CHOICES = [(PLAYER, "Player"), (ORGANIZER, "Organizer")]
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    role = models.CharField(max_length=12, choices=ROLE_CHOICES, default=PLAYER)
+
+    def __str__(self):
+        return f"{self.user.username} ({self.get_role_display()})"
+
+
+def account_role(user):
+    """'organizer', 'player' or None. Accounts made before player accounts existed (and ones
+    created with createsuperuser) have no profile and count as organizers."""
+    if not user.is_authenticated:
+        return None
+    if user.is_superuser:
+        return Profile.ORGANIZER
+    profile = Profile.objects.filter(user=user).first()
+    return profile.role if profile else Profile.ORGANIZER
+
+
+def is_organizer(user):
+    return account_role(user) == Profile.ORGANIZER
+
+
+def is_player(user):
+    return account_role(user) == Profile.PLAYER

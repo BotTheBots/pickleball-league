@@ -17,6 +17,7 @@
   <div class="actions">
     <a class="btn" href="{% url 'overview' competition.pk %}">League home</a>
     <a class="btn" href="{% url 'standings' competition.pk %}?division={{ division.pk }}">Standings</a>
+    <a class="btn primary" href="{% url 'player_stats' %}">My stats</a>
   </div>
 </div>
 
@@ -94,9 +95,7 @@
       {% else %}<p class="muted">Scores are entered by the organizers.</p>{% endif %}
       {% if competition.notes %}<p>{{ competition.notes|linebreaksbr }}</p>{% endif %}
     </div>
-    <form method="post" action="{% url 'leave' player.pk %}" data-confirm="Sign out on this device? Your name will be free to pick again.">{% csrf_token %}
-      <button class="btn ghost small">Not {{ player.name }}? Sign out</button>
-    </form>
+    <p class="muted" style="font-size:.85rem">Wrong name? Ask the organizer to release it, then join again.</p>
   </div>
 </div>
 {% endblock %}

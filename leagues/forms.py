@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Competition, Division, Player, Team
+from .models import Competition, Division, Player, Profile, Team
 
 
 class DateInput(forms.DateInput):
@@ -46,11 +46,21 @@ class CompetitionForm(forms.ModelForm):
 
 
 class SignupForm(UserCreationForm):
-    """Organizer sign-up: first + last name (shown as their display name) and an email."""
+    """Sign-up for both account types. First + last name become the display name.
+
+    Player and organizer accounts are separate. The same email may be used once for each
+    type, so someone who organizes and also plays can have both.
+    """
+    account_type = forms.ChoiceField(
+        choices=Profile.ROLE_CHOICES, widget=forms.RadioSelect, label="I'm signing up as a",
+        help_text="Players join leagues with a code and keep their match history. "
+                  "Organizers create and run leagues.")
     first_name = forms.CharField(max_length=150, label="First name")
     last_name = forms.CharField(max_length=150, label="Last name")
     email = forms.EmailField(label="Email address",
-                             help_text="Used so co-admins can find you. Never shown to players.")
+                             help_text="Never shown to other players or spectators.")
+
+    field_order = ["account_type", "first_name", "last_name", "email", "username", "password1", "password2"]
 
     class Meta(UserCreationForm.Meta):
         model = User
@@ -62,11 +72,27 @@ class SignupForm(UserCreationForm):
     def clean_last_name(self):
         return self.cleaned_data["last_name"].strip()
 
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("An organizer account with this email already exists.")
-        return email
+    def clean(self):
+        data = super().clean()
+        email, role = data.get("email"), data.get("account_type")
+        if email and role:
+            email = email.strip().lower()
+            data["email"] = email
+            same_role = User.objects.filter(email__iexact=email)
+            same_role = (same_role.filter(profile__role=role) if role == Profile.PLAYER
+                         else same_role.exclude(profile__role=Profile.PLAYER))
+            if same_role.exists():
+                self.add_error("email", f"A {dict(Profile.ROLE_CHOICES)[role].lower()} account with this "
+                                        "email already exists. Log in instead.")
+        return data
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        if commit:
+            user.save()
+            Profile.objects.create(user=user, role=self.cleaned_data["account_type"])
+        return user
 
 
 class RosterForm(forms.Form):

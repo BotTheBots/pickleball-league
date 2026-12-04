@@ -9,6 +9,7 @@ from django.test import TestCase, override_settings
 from scheduling.models import Game
 
 from .models import Competition, Division
+from .testutils import organizer_client, player_client
 
 
 class SecurityTests(TestCase):
@@ -76,22 +77,43 @@ class SecurityTests(TestCase):
         self.assertNotRegex(html, r"\son(click|submit|load)=")
         self.assertIsNone(re.search(r"<script(?![^>]*\ssrc=)[^>]*>", html), "inline <script> found")
 
-    def test_released_name_signs_old_device_out(self):
-        player = self.div.players.filter(claimed=False).first()
-        phone = self.client_class()
+    def test_released_name_is_unlinked_from_the_account(self):
+        player = self.div.players.filter(user__isnull=True).first()
+        phone, _ = player_client("pat")
         phone.post(f"/join/{self.div.join_code}/claim/{player.pk}/")
         self.assertContains(phone.get("/me/"), player.name)
         self.client.login(username="demo", password="pickleball")
         self.client.post(f"/d/{self.div.pk}/players/{player.pk}/release/")
-        self.assertEqual(phone.get("/me/").status_code, 302)
+        self.assertContains(phone.get("/me/"), "not in a league yet")
         self.assertEqual(phone.get(f"/c/{self.comp.pk}/schedule/").status_code, 403)
 
-    def test_one_name_per_device_per_division(self):
-        p1, p2 = self.div.players.filter(claimed=False)[:2]
-        self.client.post(f"/join/{self.div.join_code}/claim/{p1.pk}/")
-        self.client.post(f"/join/{self.div.join_code}/claim/{p2.pk}/")
+    def test_one_name_per_account_per_division(self):
+        p1, p2 = self.div.players.filter(user__isnull=True)[:2]
+        c, _ = player_client("pat")
+        c.post(f"/join/{self.div.join_code}/claim/{p1.pk}/")
+        c.post(f"/join/{self.div.join_code}/claim/{p2.pk}/")
         p2.refresh_from_db()
         self.assertFalse(p2.claimed)
+
+    def test_claiming_needs_a_player_account(self):
+        p = self.div.players.filter(user__isnull=True).first()
+        self.client.post(f"/join/{self.div.join_code}/claim/{p.pk}/")          # anonymous
+        org, _ = organizer_client("boss")
+        org.post(f"/join/{self.div.join_code}/claim/{p.pk}/")                   # organizer account
+        self.assertContains(org.get(f"/join/{self.div.join_code}/"), "organizer")
+        p.refresh_from_db()
+        self.assertFalse(p.claimed)
+
+    def test_player_accounts_cannot_use_organizer_pages(self):
+        c, _ = player_client("pat")
+        self.assertRedirects(c.get("/dashboard/"), "/me/", fetch_redirect_response=False)
+        self.assertRedirects(c.get("/c/new/"), "/me/", fetch_redirect_response=False)
+        self.assertIn(c.get(f"/c/{self.comp.pk}/").status_code, (403, 404))
+
+    def test_stats_page_is_private(self):
+        self.assertEqual(self.client.get("/me/stats/").status_code, 302)        # login required
+        org, _ = organizer_client("boss")
+        self.assertRedirects(org.get("/me/stats/"), "/dashboard/", fetch_redirect_response=False)
 
     @override_settings(JOIN_CODE_ATTEMPT_LIMIT=5)
     def test_join_code_guessing_is_throttled(self):
@@ -120,7 +142,7 @@ class SecurityTests(TestCase):
 
 class SignupTests(TestCase):
     def signup(self, **over):
-        data = {"first_name": "Jane", "last_name": "Doe", "email": "Jane@Example.com",
+        data = {"account_type": "organizer", "first_name": "Jane", "last_name": "Doe", "email": "Jane@Example.com",
                 "username": "jane", "password1": "Sturdy-pass-981", "password2": "Sturdy-pass-981"}
         data.update(over)
         return self.client.post("/accounts/signup/", data)
@@ -153,3 +175,34 @@ class SignupTests(TestCase):
         self.client.post(f"/c/{comp.pk}/co-admins/", {"username": "BOB@example.com"})
         self.assertTrue(comp.co_admins.filter(pk=other.pk).exists())
         self.assertContains(self.client.get(f"/c/{comp.pk}/co-admins/"), "Bob Ray")
+
+
+class AccountTypeTests(TestCase):
+    def signup(self, client, **over):
+        data = {"account_type": "player", "first_name": "Bill", "last_name": "Jones", "email": "bill@example.com",
+                "username": "bill", "password1": "Sturdy-pass-981", "password2": "Sturdy-pass-981"}
+        data.update(over)
+        return client.post("/accounts/signup/", data)
+
+    def test_player_signup_returns_to_join_code(self):
+        from leagues.models import Profile
+        r = self.signup(self.client, next="/join/ABC123/")
+        self.assertRedirects(r, "/join/ABC123/", fetch_redirect_response=False)
+        self.assertEqual(User.objects.get(username="bill").profile.role, Profile.PLAYER)
+
+    def test_same_email_allowed_once_per_account_type(self):
+        self.signup(self.client)
+        self.signup(self.client_class(), username="bill2")                       # second player: no
+        self.signup(self.client_class(), username="bill_org", account_type="organizer")  # organizer: yes
+        self.assertEqual(sorted(User.objects.values_list("username", flat=True)), ["bill", "bill_org"])
+
+    def test_signup_next_cannot_leave_the_site(self):
+        r = self.signup(self.client, next="https://evil.example/")
+        self.assertRedirects(r, "/me/", fetch_redirect_response=False)
+
+    def test_login_lands_on_the_right_page(self):
+        self.signup(self.client)
+        self.client.logout()
+        r = self.client.post("/accounts/login/", {"username": "bill", "password": "Sturdy-pass-981"})
+        self.assertRedirects(r, "/account/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/account/"), "/me/", fetch_redirect_response=False)

@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from leagues.models import Competition, Division
+from leagues.models import Competition, Division, Player, Profile
 from leagues.services import generate_teams, import_roster
 from scheduling.engine import build_plan, save_plan
 from scheduling.models import Game
@@ -34,6 +34,44 @@ def random_game(rng, games=3):
     return [first, second, one()]
 
 
+def add_demo_player(organizer, rng, today=None):
+    """A demo *player* account ("demo_player") with history: a finished October league plus a
+    spot in the Fall Classic, so My stats has several days to chart."""
+    today = today or timezone.localdate()
+    player, _ = User.objects.get_or_create(username="demo_player", defaults={
+        "first_name": "Pat", "last_name": "Player", "email": "demo_player@example.com"})
+    player.set_password("pickleball")
+    player.save()
+    Profile.objects.update_or_create(user=player, defaults={"role": Profile.PLAYER})
+    Player.objects.filter(user=player).update(user=None)
+
+    past = Competition.objects.create(
+        name="October Rec League", location="Riverside Courts", owner=organizer,
+        start_date=today - datetime.timedelta(weeks=9), weeks=4,
+        start_time=datetime.time(18, 0), end_time=datetime.time(21, 0))
+    lines = ["Pat Player, M, Intermediate"] + [f"{n} {LAST[-i - 1]}, M, Intermediate"
+                                               for i, n in enumerate(MEN[4:11])]
+    import_roster(past, "\n".join(lines))
+    d = past.divisions.get()
+    d.games_per_session = 2
+    d.save()
+    generate_teams(d, seed=3)
+    save_plan(past, build_plan(past, seed=3))
+    for g in Game.objects.filter(session__competition=past):
+        admin_set_score(g, random_game(rng, g.rounds_count), organizer)
+    Player.objects.filter(division=d, name="Pat Player").update(user=player)
+
+    # Also put Pat on a Fall Classic team (that roster spot is renamed to match the account).
+    tourney = Competition.objects.filter(owner=organizer, name="Fall Classic").first()
+    if tourney:
+        spot = (Player.objects.filter(division__competition=tourney, division__kind="mens",
+                                      team__isnull=False, user__isnull=True).order_by("pk").first())
+        if spot:
+            spot.name, spot.user = "Pat Player", player
+            spot.save()
+    return player
+
+
 class Command(BaseCommand):
     help = "Create a demo organizer, a 4-week league and a one-day tournament."
 
@@ -44,6 +82,7 @@ class Command(BaseCommand):
             user.first_name, user.last_name, user.email = "Demo", "Organizer", "demo@example.com"
             user.set_password("pickleball")
             user.save()
+        Profile.objects.update_or_create(user=user, defaults={"role": Profile.ORGANIZER})
         Competition.objects.filter(owner=user).delete()
         today = timezone.localdate()
 
@@ -83,9 +122,10 @@ class Command(BaseCommand):
             admin_set_score(g, random_game(rng, g.rounds_count), user)
         for d in tourney.divisions.all():
             generate_bracket(d)
+        add_demo_player(user, rng, today)
 
         self.stdout.write(self.style.SUCCESS(
-            "Demo ready. Organizer login: demo / pickleball\n"
+            "Demo ready. Organizer login: demo / pickleball · Player login: demo_player / pickleball\n"
             + "\n".join(f"  {d.competition.name} · {d}: join code {d.join_code}"
                         for d in Division.objects.filter(competition__owner=user))
             + f"\n  Spectator codes: {league.spectator_code} (league), {tourney.spectator_code} (tournament)"))

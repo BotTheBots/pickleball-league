@@ -14,7 +14,7 @@ pip install -r requirements.txt
 # Every time:
 .venv\Scripts\activate
 python manage.py migrate
-python manage.py seed_demo      # optional: demo league + tournament (login demo / pickleball)
+python manage.py seed_demo      # optional demo data: organizer demo / pickleball, player demo_player / pickleball
 python manage.py runserver
 ```
 Open http://127.0.0.1:8000. Tests: `python manage.py test`.
@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 - **Debug pages are off by default**, so visitors never see code or settings. To get Django's detailed error pages while developing, run `$env:DJANGO_DEBUG = "1"` before `runserver`.
 - **Secret key** comes from `DJANGO_SECRET_KEY`, or a random key generated once into `.secret_key` (git-ignored).
 - **Who can see what:** organizer pages need a login *and* being the owner or a co-admin of that competition. League pages need a join code, a spectator code, or an organizer login. Spectators can't change anything.
-- **Player devices** hold a secret token. "Release name" invalidates it, which signs the old phone out. One name per device per division.
+- **Accounts:** player and organizer accounts are separate. Organizer pages need an organizer account; joining a league and My stats need a player account. A player account can pick one name per division; "Release name" unlinks it.
 - **Brute-force limits:** 10 wrong logins or 15 wrong join codes per IP address in 15 minutes, then the site returns "Too many attempts". This also covers `/django-admin/`.
 - **Browser protections:** a Content Security Policy that allows no inline JavaScript, clickjacking protection, nosniff, CSRF tokens on every form, and HttpOnly cookies.
 - **Deploying:** see *Deploying to Render* below.
@@ -46,7 +46,7 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 - **Time zone**: each competition has one (default Central, which covers most of Texas). It decides when "game day" starts and ends.
 - **Standings**: W/L = matches won/lost; Points = every point scored. Ranked by wins (then fewest losses), ties ordered by points scored. A "By points" view is also available.
 - **Brackets**: top N seeds, best of 1 or best 2 of 3, byes for top seeds when N isn't a power of 2.
-- **Players** have no accounts: join code → tap name → device remembered. Admins can release a name.
+- **Players** sign up once (name, email, username, password). Join code → log in or sign up → tap your name. The same account is used in every league, so **My stats** shows career totals, progress charts, per-competition records and full match history.
 
 ## Deploying to Render
 
@@ -69,6 +69,6 @@ after inactivity) starts again from the committed `db.sqlite3`, so changes made 
 site are lost. To keep new data, make changes locally, commit `db.sqlite3` and push. For a
 permanent live database, switch to Render PostgreSQL later.
 
-The committed database contains organizer accounts (emails and password hashes). Change the
-`demo` account's password (or delete it) before sharing the live site, because its password is
-published in this README.
+The committed database contains accounts (emails and password hashes). Change the passwords of
+the `demo` and `demo_player` accounts (or delete them) before sharing the live site, because their
+password is published in this README.

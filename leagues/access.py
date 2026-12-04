@@ -1,37 +1,32 @@
 """Who is looking at the page?
 
-* Admins / co-admins: Django user accounts.
-* Players: no account. After entering a join code and picking their name, the player id and a
-  random secret token are stored in the (server-side) session, so this phone stays remembered
-  for the season. Releasing the name clears the token and signs that phone out.
-* Spectators: entering a spectator code stores the competition id in the session.
+* Organizers / co-admins: organizer accounts. They manage the competitions they own or co-run.
+* Players: player accounts. After entering a join code they pick their name from the roster,
+  which links that roster entry to their account. The same account is used in every league
+  and tournament, so their match history follows them.
+* Spectators: no account. Entering a spectator code stores the competition id in the session.
 """
-import secrets
+import functools
 
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 
-from .models import Competition, Division, Player
-
-
-def _tokens(request):
-    return request.session.get("player_tokens", {})
+from .models import Competition, Division, Player, is_organizer, is_player
 
 
 def claimed_players(request):
-    """Players claimed on this device. A player counts only while the device's secret token
-    still matches, so an organizer releasing the name signs the old device out."""
-    tokens = _tokens(request)
-    players = Player.objects.filter(pk__in=[int(k) for k in tokens]).select_related(
-        "division__competition", "team")
-    valid = [p for p in players if p.claim_token and secrets.compare_digest(p.claim_token, tokens[str(p.pk)])]
-    if len(valid) != len(tokens):  # drop stale entries
-        request.session["player_tokens"] = {str(p.pk): tokens[str(p.pk)] for p in valid}
-    return valid
+    """Every roster entry (one per division) linked to the logged-in player account."""
+    if not is_player(request.user):
+        return []
+    return list(Player.objects.filter(user=request.user)
+                .select_related("division__competition", "team")
+                .order_by("-division__competition__start_date", "division__level"))
 
 
 def player_for(request, competition):
-    """The claimed player on this device in this competition (first match)."""
+    """The logged-in player's entry in this competition (first one if they're in several divisions)."""
     for p in claimed_players(request):
         if p.division.competition_id == competition.pk:
             return p
@@ -40,16 +35,6 @@ def player_for(request, competition):
 
 def players_for(request, competition):
     return [p for p in claimed_players(request) if p.division.competition_id == competition.pk]
-
-
-def remember_player(request, player, token):
-    tokens = dict(_tokens(request))
-    tokens[str(player.pk)] = token
-    request.session["player_tokens"] = tokens
-
-
-def forget_player(request, player_id):
-    request.session["player_tokens"] = {k: v for k, v in _tokens(request).items() if k != str(player_id)}
 
 
 def remember_spectator(request, competition):
@@ -92,3 +77,33 @@ def role_for(request, competition):
     if player_for(request, competition):
         return "player"
     return "spectator"
+
+
+def organizer_required(view):
+    """Logged in with an organizer account; player accounts are sent to their own page."""
+    @login_required
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not is_organizer(request.user):
+            messages.error(request, "That page is for organizer accounts. You're signed in with a player account.")
+            return redirect("player_dashboard")
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def player_required(view):
+    """Logged in with a player account; organizers are sent to their dashboard."""
+    @login_required
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not is_player(request.user):
+            messages.error(request, "That page is for player accounts. You're signed in as an organizer.")
+            return redirect("dashboard")
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def account_home_url(user):
+    if is_organizer(user):
+        return "dashboard"
+    return "player_dashboard"

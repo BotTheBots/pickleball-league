@@ -13,12 +13,18 @@
   <div class="inner">
     <a class="logo" href="{% url 'home' %}"><span class="ball"></span>Rally</a>
     <nav>
-      {% if request.session.player_tokens %}<a href="{% url 'player_dashboard' %}">My games</a>{% endif %}
       {% if user.is_authenticated %}
-        <a href="{% url 'dashboard' %}">{{ user|display_name }}</a>
+        {% if user|is_player %}
+          <a href="{% url 'player_dashboard' %}">My games</a>
+          <a href="{% url 'player_stats' %}">My stats</a>
+          <span class="nav-name">{{ user|display_name }}</span>
+        {% else %}
+          <a href="{% url 'dashboard' %}">{{ user|display_name }}</a>
+        {% endif %}
         <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>
       {% else %}
-        <a href="{% url 'login' %}">Organizer login</a>
+        <a href="{% url 'login' %}">Log in</a>
+        <a href="{% url 'signup' %}">Sign up</a>
       {% endif %}
     </nav>
   </div>

@@ -3,13 +3,14 @@
 {% block content %}
 <section class="hero">
   <h1>Pickleball leagues, without the clipboard.</h1>
-  <p>Enter the code from your organizer to see your team, your games and the standings. No account needed.</p>
+  <p>Enter the code from your organizer to see your team, your games and the standings. Players log in or create a free player account, so every match is saved to your history.</p>
   <form method="post" style="max-width:420px;margin-top:1.25rem">
     {% csrf_token %}
     <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Join code">
     <button class="btn ball block" style="margin-top:.6rem">Join</button>
   </form>
-  <p style="margin-top:.75rem;font-size:.85rem">Players get a <b>join code</b> for their division. Family &amp; friends get a <b>spectator code</b> to follow along.</p>
+  <p style="margin-top:.75rem;font-size:.85rem">Players get a <b>join code</b> for their division. Family &amp; friends get a <b>spectator code</b> to follow along, no account needed.</p>
+  {% if not user.is_authenticated %}<p style="font-size:.85rem;margin:0">Already have an account? <a href="{% url 'login' %}" style="color:#fff;text-decoration:underline">Log in</a> first, then enter your code.</p>{% endif %}
 </section>
 
 {% if my_players or spectating %}
@@ -41,5 +42,5 @@
   <div class="card"><h3>✅ Trusted scores</h3><p class="muted">Scores entered by players count only after the other team confirms them.</p></div>
   <div class="card"><h3>🏆 Brackets</h3><p class="muted">Round-robin seeds feed straight into the elimination bracket.</p></div>
 </section>
-<p style="text-align:center;margin-top:1.5rem"><a href="{% url 'login' %}">Organizer? Log in to run your league →</a></p>
+{% if not user.is_authenticated %}<p style="text-align:center;margin-top:1.5rem">Running a league? <a href="{% url 'signup' %}?type=organizer">Create an organizer account →</a></p>{% endif %}
 {% endblock %}

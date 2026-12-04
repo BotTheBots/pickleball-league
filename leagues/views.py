@@ -1,5 +1,4 @@
 import io
-import secrets
 import zoneinfo
 
 import qrcode
@@ -15,15 +14,17 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from scheduling.models import Game
 from scoring import services as scoring
+from scoring.history import player_history
 from scoring.standings import division_standings
 
 from . import access, security
 from .forms import CompetitionForm, CourtCapsForm, PlayerForm, RosterForm, SignupForm, TeamForm
-from .models import Competition, Division, Player
+from .models import Competition, Division, Player, is_organizer, is_player
 from .services import generate_teams, import_roster, suggest_court_split
 
 
@@ -45,12 +46,18 @@ def join(request, code):
     code = code.upper()[:12]
     division = Division.objects.filter(join_code=code).select_related("competition").first()
     if division:
+        context = {"division": division, "competition": division.competition, "code": code}
+        if not request.user.is_authenticated:
+            # Players need an account so their history follows them from league to league.
+            return render(request, "leagues/join_account.html", context)
+        if not is_player(request.user):
+            context["organizer_signed_in"] = True
+            return render(request, "leagues/join_account.html", context)
         mine = [p for p in access.claimed_players(request) if p.division_id == division.pk]
         if mine:
             return redirect(f"{reverse('player_dashboard')}?p={mine[0].pk}")
         return render(request, "leagues/pick_name.html", {
-            "division": division, "competition": division.competition,
-            "players": division.players.filter(claimed=False),
+            **context, "players": division.players.filter(user__isnull=True),
         })
     comp = Competition.objects.filter(spectator_code=code).first()
     if comp:
@@ -62,32 +69,31 @@ def join(request, code):
     return redirect("home")
 
 
+@access.player_required
 @require_POST
 def claim(request, code, player_id):
     division = get_object_or_404(Division, join_code=code.upper())
-    if any(p.division_id == division.pk for p in access.claimed_players(request)):
-        messages.error(request, "This device has already picked a name in this division.")
+    if Player.objects.filter(division=division, user=request.user).exists():
+        messages.error(request, "You've already picked your name in this division.")
         return redirect("player_dashboard")
-    token = secrets.token_urlsafe(32)
     with transaction.atomic():
-        # Only flips claimed if nobody grabbed the name a moment earlier.
-        updated = (Player.objects.filter(pk=player_id, division=division, claimed=False)
-                   .update(claimed=True, claim_token=token))
+        # Only links the name if nobody grabbed it a moment earlier.
+        updated = (Player.objects.filter(pk=player_id, division=division, user__isnull=True)
+                   .update(user=request.user))
     if not updated:
         messages.error(request, "Someone already picked that name. If it's really you, ask the organizer "
                                 "to release it.")
         return redirect("join", code=code)
     player = Player.objects.get(pk=player_id)
-    access.remember_player(request, player, token)
-    messages.success(request, f"Welcome, {player.name}! This device will remember you.")
+    messages.success(request, f"You're in, {player.name}! {division.competition.name} is now on your account.")
     return redirect(f"{reverse('player_dashboard')}?p={player.pk}")
 
 
+@access.player_required
 def player_dashboard(request):
     players = access.claimed_players(request)
     if not players:
-        messages.info(request, "Enter your league's join code to get started.")
-        return redirect("home")
+        return render(request, "leagues/player_empty.html")
     player = next((p for p in players if str(p.pk) == request.GET.get("p")), players[0])
     division, comp = player.division, player.division.competition
     today = comp.today()
@@ -109,13 +115,19 @@ def player_dashboard(request):
     })
 
 
-@require_POST
-def leave(request, player_id):
-    if any(p.pk == player_id for p in access.claimed_players(request)):
-        Player.objects.filter(pk=player_id).update(claimed=False, claim_token="")
-        access.forget_player(request, player_id)
-        messages.info(request, "You've signed out on this device and your name is free to pick again.")
-    return redirect("home")
+@access.player_required
+def player_stats(request):
+    comp_filter = request.GET.get("competition")
+    comp_id = int(comp_filter) if comp_filter and comp_filter.isdigit() else None
+    data = player_history(request.user, comp_id)
+    return render(request, "leagues/player_stats.html", {**data, "comp_filter": comp_id})
+
+
+def account_home(request):
+    """Where 'Log in' lands: organizers go to their dashboard, players to their games."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+    return redirect(access.account_home_url(request.user))
 
 
 def overview(request, pk):
@@ -149,15 +161,21 @@ def qr_svg(request, code):
 
 # ------------------------------------------------------------------ admin
 def signup(request):
-    form = SignupForm(request.POST or None)
+    nxt = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        nxt = ""
+    initial = {"account_type": "organizer" if request.GET.get("type") == "organizer" else "player"}
+    form = SignupForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
-        return redirect("dashboard")
-    return render(request, "registration/signup.html", {"form": form})
+        messages.success(request, f"Welcome, {user.first_name}! Your "
+                                  f"{form.cleaned_data['account_type']} account is ready.")
+        return redirect(nxt or access.account_home_url(user))
+    return render(request, "registration/signup.html", {"form": form, "next": nxt})
 
 
-@login_required
+@access.organizer_required
 def dashboard(request):
     comps = (Competition.objects.filter(Q(owner=request.user) | Q(co_admins=request.user)).distinct()
              .annotate(n_divisions=Count("divisions", distinct=True),
@@ -167,7 +185,7 @@ def dashboard(request):
     return render(request, "leagues/dashboard.html", {"competitions": comps, "attention": attention})
 
 
-@login_required
+@access.organizer_required
 def competition_create(request):
     form = CompetitionForm(request.POST or None, initial={"start_date": timezone.localdate(timezone=zoneinfo.ZoneInfo("America/Chicago"))})
     if request.method == "POST" and form.is_valid():
@@ -268,10 +286,11 @@ def co_admins(request, pk):
             messages.info(request, "Co-admin removed.")
         else:
             username = request.POST.get("username", "").strip()
-            user = (User.objects.filter(email__iexact=username).first() if "@" in username
-                    else User.objects.filter(username__iexact=username).first())
+            matches = (User.objects.filter(email__iexact=username) if "@" in username
+                       else User.objects.filter(username__iexact=username))
+            user = next((u for u in matches if is_organizer(u)), None)
             if not user:
-                messages.error(request, f"No organizer account found for “{username}”. "
+                messages.error(request, f"No organizer account found for “{username}” (player accounts can't be co-admins). "
                                         "Ask them to sign up first.")
             elif user == comp.owner:
                 messages.info(request, "That's the main organizer already.")
@@ -344,8 +363,8 @@ def player_delete(request, pk, player_id):
 @require_POST
 def player_release(request, pk, player_id):
     division = access.admin_division(request, pk)
-    Player.objects.filter(pk=player_id, division=division).update(claimed=False, claim_token="")
-    messages.success(request, "Name released. The old device is signed out and the player can pick it again.")
+    Player.objects.filter(pk=player_id, division=division).update(user=None)
+    messages.success(request, "Name released. It's no longer linked to that account and can be picked again.")
     return redirect("division_detail", pk=division.pk)
 
 

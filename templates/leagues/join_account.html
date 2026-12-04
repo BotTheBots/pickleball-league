@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Join {{ competition.name }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:0 auto">
+  <span class="badge kind-{{ division.kind }}">{{ division }}</span>
+  <h1 style="margin-top:.5rem">{{ competition.name }}</h1>
+  <p class="muted">{{ division.rules }}</p>
+  {% if organizer_signed_in %}
+    <div class="callout" style="margin:1rem 0">You're signed in with an <b>organizer</b> account. To play, log out and use (or create) a <b>player</b> account.</div>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'join' code %}"><button class="btn primary">Log out and continue as a player</button></form>
+  {% else %}
+    <h2 style="margin-top:1.25rem">Log in to join</h2>
+    <p>Players use an account so every match is saved to your history, across every league and tournament you play in.</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+      <a class="btn primary" href="{% url 'signup' %}?type=player&next={% url 'join' code %}">Create a player account</a>
+      <a class="btn" href="{% url 'login' %}?next={% url 'join' code %}">I already have an account</a>
+    </div>
+    <p class="muted" style="margin-top:1rem;font-size:.85rem">After that you'll pick your name from the {{ division }} roster.</p>
+  {% endif %}
+</div>
+{% endblock %}
