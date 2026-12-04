@@ -444,3 +444,6 @@ tr[id^="row-"]:target td { background: #f5fbe0; box-shadow: inset 0 2px 0 var(--
 .join-form { display: flex; gap: .5rem; }
 .join-form .code-input { font-size: 1.15rem !important; letter-spacing: .2em; flex: 1; min-width: 0; }
 .following { margin: 1.25rem auto 0; max-width: 760px; }
+/* Player home: one centered column on wide screens, in every design. */
+.player-home { max-width: 680px; margin: 0 auto; }
+.player-home > * { max-width: none; }

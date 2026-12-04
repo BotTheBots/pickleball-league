@@ -70,7 +70,7 @@ tr.mine td { background: #f5fbe0; }
 .a-hello { padding: .2rem .1rem 1rem; }
 .a-hello small { color: var(--muted); font-weight: 600; }
 .a-hello h1 { font-size: 1.9rem; margin: 0; }
-.a-next { display: block; border-radius: 24px; background: var(--brand); color: #fff; padding: 1.2rem; max-width: 640px; }
+.a-next { display: block; border-radius: 24px; background: var(--brand); color: #fff; padding: 1.2rem; }
 .a-next:hover { text-decoration: none; filter: brightness(1.05); }
 .a-next .k { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ball); }
 .a-next .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-top: .35rem; }
@@ -87,7 +87,7 @@ tr.mine td { background: #f5fbe0; }
 .a-next.empty { background: #fff; color: var(--ink); }
 .a-next.empty .k { color: var(--brand); }
 .a-next.empty .sub { color: var(--muted); }
-.a-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: 1rem; max-width: 640px; }
+.a-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: 1rem; }
 .a-chip { background: #fff; border-radius: 18px; padding: .75rem; text-align: center; color: var(--ink); }
 .a-chip:hover { text-decoration: none; }
 .a-chip b { display: block; font-size: 1.35rem; }
@@ -106,7 +106,7 @@ tr.mine td { background: #f5fbe0; }
 .a-league .r { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .a-league .r b { font-size: 1.25rem; }
 .pill { font-size: .72rem; font-weight: 700; padding: .2rem .55rem; border-radius: 99px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
-.a-result, .a-list a { display: grid; grid-template-columns: auto 1fr; gap: .8rem; align-items: center; background: #fff; border-radius: 18px; padding: .8rem 1rem; color: var(--ink); max-width: 640px; }
+.a-result, .a-list a { display: grid; grid-template-columns: auto 1fr; gap: .8rem; align-items: center; background: #fff; border-radius: 18px; padding: .8rem 1rem; color: var(--ink); }
 .a-result:hover, .a-list a:hover { text-decoration: none; }
 .a-result .ct, .a-list .ct { width: 3.2rem; text-align: center; border-radius: 12px; background: var(--brand-soft); color: var(--brand); padding: .35rem 0; line-height: 1.1; font-weight: 800; }
 .a-result .ct span, .a-list .ct span { display: block; font-size: .65rem; text-transform: uppercase; }
@@ -119,7 +119,7 @@ tr.mine td { background: #f5fbe0; }
 .a-result .games span.w { background: var(--brand-soft); color: var(--brand); }
 .a-list { display: grid; gap: .5rem; }
 .a-list .muted { font-size: .82rem; }
-.a-card { background: #fff; border-radius: 20px; padding: 1rem; max-width: 640px; }
+.a-card { background: #fff; border-radius: 20px; padding: 1rem; }
 @media (min-width: 900px) { .a-scroller { margin: 0; padding-inline: 0; flex-wrap: wrap; } }
 .winbar { display: block; width: 100%; max-width: 140px; height: 6px; border-radius: 6px; background: #f0d6d3; overflow: hidden; margin-top: .35rem; }
 .winbar i { display: block; height: 100%; background: #14774c; }

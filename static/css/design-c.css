@@ -79,7 +79,7 @@ tr:nth-child(1) .rank { color: var(--brand); }
 
 /* ---------- player home: the feed ---------- */
 .c-hello h1 { font-size: 2.1rem; margin: .25rem 0 1rem; }
-.c-tl { position: relative; padding-left: 2.6rem; max-width: 640px; }
+.c-tl { position: relative; padding-left: 2.6rem; }
 .c-tl::before { content: ""; position: absolute; left: .95rem; top: .3rem; bottom: 0; width: 2px; background: var(--line); }
 .ev { position: relative; margin-bottom: 1rem; }
 .ev .dot { position: absolute; left: -2.05rem; top: .25rem; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--line); }
@@ -105,7 +105,7 @@ tr:nth-child(1) .rank { color: var(--brand); }
 .c-card.medal { display: flex; gap: .8rem; align-items: center; }
 .c-card.medal .m { font-size: 2rem; }
 .c-h2 { font-size: 1.3rem; font-weight: 900; margin: 1.6rem 0 .7rem; }
-.c-leagues { display: grid; gap: .6rem; max-width: 640px; }
+.c-leagues { display: grid; gap: .6rem; }
 .c-league { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-radius: 22px; padding: 1rem 1.1rem; background: var(--ink); color: #fff; }
 .c-league:nth-child(2n) { background: var(--brand); }
 .c-league:nth-child(3n) { background: var(--soft); color: var(--ink); }
@@ -114,7 +114,7 @@ tr:nth-child(1) .rank { color: var(--brand); }
 .c-league p { margin: 0; font-size: .85rem; opacity: .8; }
 .c-league .big { font-size: 2rem; font-weight: 900; line-height: 1; text-align: right; white-space: nowrap; }
 .c-league .big small { display: block; font-size: .75rem; font-weight: 600; opacity: .7; }
-.c-join { max-width: 640px; }
+.c-join { }
 .c-join .btn { width: 56px; padding: 0; font-size: 1.3rem; background: var(--brand); border-color: var(--brand); }
 .topbar .pillnav a { color: var(--muted); background: var(--soft); }
 .topbar .pillnav a.on { background: var(--ink); color: #fff; }

@@ -108,7 +108,7 @@ footer { border-top: 1px solid var(--line); }
 .b-lbl { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--brand); font-size: .9rem; letter-spacing: .08em; padding: 1.3rem 0 .5rem; }
 .b-lbl span, .b-lbl a { color: var(--muted); font-size: .8rem; }
 .b-lbl:first-child { padding-top: .25rem; }
-.bug { display: block; background: var(--surface); border-left: 5px solid var(--line); color: var(--ink); max-width: 640px; }
+.bug { display: block; background: var(--surface); border-left: 5px solid var(--line); color: var(--ink); }
 .bug:hover { text-decoration: none; background: #1b1f25; }
 .bug.me { border-left-color: var(--brand); }
 .bug-top { display: flex; justify-content: space-between; background: var(--p2); padding: .4rem .8rem; font-family: Oswald, sans-serif; text-transform: uppercase; font-size: .85rem; }
@@ -117,7 +117,7 @@ footer { border-top: 1px solid var(--line); }
 .bug-row .sd { font-size: .7rem; color: var(--brand); }
 .bug-row span { text-align: center; font-family: "Roboto Mono", monospace; color: var(--muted); }
 .bug-foot { padding: .55rem .8rem; font-size: .82rem; color: var(--muted); border-top: 1px solid var(--line); }
-.b-big { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); max-width: 640px; }
+.b-big { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); }
 .b-big div { padding: .9rem .8rem; border-right: 1px solid var(--line); }
 .b-big div:last-child { border: 0; }
 .b-big b { display: block; font-family: Oswald, sans-serif; font-size: 2rem; line-height: 1; }
@@ -126,7 +126,7 @@ footer { border-top: 1px solid var(--line); }
 .b-form i, .sq { width: 24px; height: 24px; display: inline-grid; place-items: center; font-style: normal; font-family: Oswald, sans-serif; font-size: .8rem; font-weight: 700; }
 .b-form i.W, .sq.W { background: var(--grn); color: #04210f; }
 .b-form i.L, .sq.L { background: var(--red); color: #fff; }
-.b-rows { max-width: 640px; }
+.b-rows { }
 .b-row { display: grid; grid-template-columns: 1fr auto; gap: .75rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--line); color: var(--ink); }
 .b-row:hover { text-decoration: none; background: var(--surface); }
 .b-row b { font-size: 1.05rem; }
@@ -134,4 +134,4 @@ footer { border-top: 1px solid var(--line); }
 .b-row .r { text-align: right; font-family: Oswald, sans-serif; font-size: 1.3rem; }
 .b-row.log { grid-template-columns: auto 1fr auto; }
 .b-row .mono { font-family: "Roboto Mono", monospace; font-size: .78rem; color: var(--muted); text-align: right; }
-.b-pad { max-width: 640px; }
+.b-pad { }
