@@ -131,3 +131,5 @@ tr:nth-child(1) .rank { color: var(--brand); }
 .c-podium .p2 .blk { height: 86px; background: #2f6bff; }
 .c-podium .p3 .blk { height: 60px; background: var(--ink); }
 .c-podium .pc { color: var(--ink) !important; }
+
+@media (min-width: 960px) { .ph-side > .c-h2:first-child { margin-top: 0; } }

@@ -1,6 +1,8 @@
 <div class="a-hello">
   <div><small>{% now "l, M j" %}</small><h1>Hi, {{ user.first_name|default:user.username }}</h1></div>
 </div>
+<div class="ph-grid">
+<div class="ph-main">
 {% include "designs/_attention.html" %}
 
 {% with g=upcoming.0 %}
@@ -31,22 +33,6 @@
   <a class="a-chip" href="{% url 'player_stats' %}"><b>{% if medal_counts.gold %}🥇{% endif %}{% if medal_counts.silver %}🥈{% endif %}{% if medal_counts.bronze %}🥉{% endif %}{% if not medals %}0{% endif %}</b><span>Medals</span></a>
 </div>
 
-<div class="a-sec"><h2>Your leagues</h2></div>
-<div class="a-scroller">
-  {% for p in players %}
-    <a class="a-league kind-{{ p.division.kind }}" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
-      <div class="d">{{ p.division }}</div>
-      <h3>{{ p.division.competition.name }}</h3>
-      <div class="r">
-        <div>{% if p.record.rank %}<b>#{{ p.record.rank }}</b> <span class="muted">of {{ p.record.out_of }}</span>{% else %}<span class="muted">No games yet</span>{% endif %}</div>
-        <span class="pill">{% if p.record.result.medal == 'gold' %}🥇 Gold{% elif p.record.result.medal == 'silver' %}🥈 Silver{% elif p.record.result.medal == 'bronze' %}🥉 Bronze{% elif p.withdrawn %}Left{% elif p.next_game %}{{ p.next_game.session.date|date:"M j" }}{% else %}Done{% endif %}</span>
-      </div>
-    </a>
-  {% empty %}
-    <p class="muted">You haven't joined a league yet.</p>
-  {% endfor %}
-</div>
-
 {% with m=recent.0 %}{% if m %}
 <div class="a-sec"><h2>Last result</h2><a href="{% url 'player_stats' %}">All matches</a></div>
 <a class="a-result" href="{% url 'game_detail' m.game.pk %}">
@@ -64,5 +50,25 @@
 </div>
 {% endif %}
 
+</div>
+<aside class="ph-side">
+<div class="a-sec"><h2>Your leagues</h2></div>
+<div class="a-scroller">
+  {% for p in players %}
+    <a class="a-league kind-{{ p.division.kind }}" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
+      <div class="d">{{ p.division }}</div>
+      <h3>{{ p.division.competition.name }}</h3>
+      <div class="r">
+        <div>{% if p.record.rank %}<b>#{{ p.record.rank }}</b> <span class="muted">of {{ p.record.out_of }}</span>{% else %}<span class="muted">No games yet</span>{% endif %}</div>
+        <span class="pill">{% if p.record.result.medal == 'gold' %}🥇 Gold{% elif p.record.result.medal == 'silver' %}🥈 Silver{% elif p.record.result.medal == 'bronze' %}🥉 Bronze{% elif p.withdrawn %}Left{% elif p.next_game %}{{ p.next_game.session.date|date:"M j" }}{% else %}Done{% endif %}</span>
+      </div>
+    </a>
+  {% empty %}
+    <p class="muted">You haven't joined a league yet.</p>
+  {% endfor %}
+</div>
+
 <div class="a-sec"><h2>Join a league or tournament</h2></div>
 <div class="a-card"><p class="muted">Enter the code from your organizer.</p>{% include "designs/_join_form.html" %}</div>
+</aside>
+</div>

@@ -1,4 +1,6 @@
 <div class="c-hello"><h1>Hi, {{ user.first_name|default:user.username }}</h1></div>
+<div class="ph-grid">
+<div class="ph-main">
 {% include "designs/_attention.html" %}
 <div class="c-tl">
   {% for g in upcoming %}
@@ -38,6 +40,8 @@
   {% endif %}
 </div>
 
+</div>
+<aside class="ph-side">
 <h2 class="c-h2">Your leagues</h2>
 <div class="c-leagues">
   {% for p in players %}
@@ -49,3 +53,5 @@
 </div>
 <h2 class="c-h2">Join with a code</h2>
 <div class="c-join">{% include "designs/_join_form.html" with label="→" %}</div>
+</aside>
+</div>

@@ -135,3 +135,5 @@ footer { border-top: 1px solid var(--line); }
 .b-row.log { grid-template-columns: auto 1fr auto; }
 .b-row .mono { font-family: "Roboto Mono", monospace; font-size: .78rem; color: var(--muted); text-align: right; }
 .b-pad { }
+
+@media (min-width: 960px) { .ph-side > .b-lbl:first-child { padding-top: .25rem; } }

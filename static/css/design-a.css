@@ -120,6 +120,11 @@ tr.mine td { background: #f5fbe0; }
 .a-list { display: grid; gap: .5rem; }
 .a-list .muted { font-size: .82rem; }
 .a-card { background: #fff; border-radius: 20px; padding: 1rem; }
-@media (min-width: 900px) { .a-scroller { margin: 0; padding-inline: 0; flex-wrap: wrap; } }
+@media (min-width: 960px) {
+  .ph-side .a-scroller { flex-direction: column; margin: 0; padding-inline: 0; overflow: visible; }
+  .ph-side .a-league { width: auto; }
+  .ph-main > .a-next:first-child, .ph-main > .attention:first-child { margin-top: 0; }
+  .ph-side > .a-sec:first-child { margin-top: 0; }
+}
 .winbar { display: block; width: 100%; max-width: 140px; height: 6px; border-radius: 6px; background: #f0d6d3; overflow: hidden; margin-top: .35rem; }
 .winbar i { display: block; height: 100%; background: #14774c; }

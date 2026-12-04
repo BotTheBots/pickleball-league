@@ -1,3 +1,5 @@
+<div class="ph-grid">
+<div class="ph-main">
 {% include "designs/_attention.html" %}
 {% with g=upcoming.0 %}
 <div class="b-lbl">Next up{% if g %} · {{ g.session.date|date:"D M j" }} {{ g.start_time|time:"g:i A" }}{% endif %}<span>{% if g %}{{ g.session.competition.name }}{% endif %}</span></div>
@@ -25,18 +27,6 @@
 <div class="b-form">{% for w in form %}<i class="{% if w %}W{% else %}L{% endif %}">{% if w %}W{% else %}L{% endif %}</i>{% endfor %}</div>
 {% endif %}
 
-<div class="b-lbl">Your competitions</div>
-<div class="b-rows">
-  {% for p in players %}
-    <a class="b-row" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
-      <div><b>{{ p.division.competition.name }}</b><small>{{ p.division }}{% if p.team %} · {{ p.team.name }}{% endif %}</small></div>
-      <div class="r">{% if p.record.rank %}#{{ p.record.rank }}{% else %}–{% endif %}<small>{% if p.record.result.medal == 'gold' %}🥇 Gold{% elif p.record.result.medal == 'silver' %}🥈 Silver{% elif p.record.result.medal == 'bronze' %}🥉 Bronze{% elif p.next_game %}Live{% else %}of {{ p.record.out_of }}{% endif %}</small></div>
-    </a>
-  {% empty %}
-    <div class="b-row"><small>You haven't joined a league yet.</small></div>
-  {% endfor %}
-</div>
-
 {% if recent %}
 <div class="b-lbl">Match log<a href="{% url 'player_stats' %}">All ›</a></div>
 <div class="b-rows">
@@ -50,5 +40,21 @@
 </div>
 {% endif %}
 
+</div>
+<aside class="ph-side">
+<div class="b-lbl">Your competitions</div>
+<div class="b-rows">
+  {% for p in players %}
+    <a class="b-row" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
+      <div><b>{{ p.division.competition.name }}</b><small>{{ p.division }}{% if p.team %} · {{ p.team.name }}{% endif %}</small></div>
+      <div class="r">{% if p.record.rank %}#{{ p.record.rank }}{% else %}–{% endif %}<small>{% if p.record.result.medal == 'gold' %}🥇 Gold{% elif p.record.result.medal == 'silver' %}🥈 Silver{% elif p.record.result.medal == 'bronze' %}🥉 Bronze{% elif p.next_game %}Live{% else %}of {{ p.record.out_of }}{% endif %}</small></div>
+    </a>
+  {% empty %}
+    <div class="b-row"><small>You haven't joined a league yet.</small></div>
+  {% endfor %}
+</div>
+
 <div class="b-lbl">Join a league<span>Code from your organizer</span></div>
 <div class="b-pad">{% include "designs/_join_form.html" %}</div>
+</aside>
+</div>
