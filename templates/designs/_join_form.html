@@ -1,0 +1,4 @@
+<form method="post" action="{% url 'home' %}" class="join-form">{% csrf_token %}
+  <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Join code">
+  <button class="btn primary">{{ label|default:"Join" }}</button>
+</form>

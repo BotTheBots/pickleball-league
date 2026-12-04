@@ -27,6 +27,7 @@ class Match:
     opponents: str
     my_scores: list          # [[mine, theirs], ...]
     won: bool
+    opponent_name: str = ""   # just the team name (or the two names in scramble), for short labels
 
     @property
     def points_for(self):
@@ -95,7 +96,7 @@ def _matches(entries):
         out.append(Match(game=g, entry=me, date=g.session.date, competition=g.session.competition,
                          division=g.division, stage=g.stage, partner=partner,
                          opponents=g.side_label(other) + (f" ({g.side_names(other)})" if g.team_a else ""),
-                         my_scores=scores, won=g.winner_side == side))
+                         my_scores=scores, won=g.winner_side == side, opponent_name=g.side_label(other)))
     out.sort(key=lambda m: (m.date, m.game.start_minute), reverse=True)
     return out
 

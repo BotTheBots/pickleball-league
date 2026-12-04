@@ -1,0 +1,22 @@
+<section class="b-front">
+  <div class="b-hero">
+    <svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="390" height="300" fill="#1d4f8c"/>
+      <g stroke="#fff" stroke-width="3" fill="none" opacity=".9"><path d="M60 300 L130 20 L260 20 L330 300 Z"/><path d="M95 160 L295 160"/><path d="M110 100 L280 100"/><path d="M195 20 L195 100"/><path d="M195 160 L195 300"/></g>
+      <defs><linearGradient id="bfade" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#0d0f12" stop-opacity="0"/><stop offset="1" stop-color="#0d0f12"/></linearGradient></defs>
+      <rect width="390" height="300" fill="url(#bfade)"/><circle cx="270" cy="70" r="14" fill="#ffd21f"/></svg>
+    <h1>Game on<i>.</i><br>Join your league</h1>
+  </div>
+  <div class="b-front-body">
+    <div class="b-lbl">Player code<span>From your organizer</span></div>
+    <form method="post">{% csrf_token %}
+      <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Player code">
+      <button class="btn primary block">Join league</button>
+    </form>
+    <div class="b-lbl">Spectator code<span>Family &amp; friends, no account</span></div>
+    <form method="post">{% csrf_token %}
+      <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Spectator code">
+      <button class="btn block">Watch</button>
+    </form>
+    <p class="b-account">Have an account? <a href="{% url 'login' %}">Log in</a> · New here? <a href="{% url 'signup' %}">Sign up</a></p>
+  </div>
+</section>

@@ -1,40 +1,25 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en" data-design="{{ design }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f5b3a">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ design_info.theme_color }}">
   <title>{% block title %}Rally{% endblock %} · Rally Pickleball</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% with "css/design-"|add:design|add:".css" as design_css %}<link rel="stylesheet" href="{% static design_css %}">{% endwith %}
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body>
-<header class="topbar">
-  <div class="inner">
-    <a class="logo" href="{% url 'home' %}"><span class="ball"></span>Rally</a>
-    <nav>
-      {% if user.is_authenticated %}
-        {% if user|is_player %}
-          <a href="{% url 'player_dashboard' %}">Home</a>
-          <a href="{% url 'player_stats' %}">My stats</a>
-        {% else %}
-          <a href="{% url 'dashboard' %}">Dashboard</a>
-        {% endif %}
-        <a href="{% url 'account' %}" title="Account settings">{{ user|display_name }}</a>
-        <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>
-      {% else %}
-        <a href="{% url 'login' %}">Log in</a>
-        <a href="{% url 'signup' %}">Sign up</a>
-      {% endif %}
-    </nav>
-  </div>
-</header>
+<body class="design-{{ design }}{% if user.is_authenticated %} signed-in{% endif %}">
+{% include "designs/"|add:design|add:"/nav.html" %}
 <main>
   {% if messages %}
     <ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
   {% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer>Rally · pickleball leagues &amp; tournaments</footer>
+<footer>
+  {% include "designs/_picker.html" with compact=True %}
+  <div>Rally · pickleball leagues &amp; tournaments</div>
+</footer>
 </body>
 </html>

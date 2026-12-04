@@ -1,0 +1,13 @@
+{# Design picker. Posts to /design/ and comes back to this page. compact=True for the footer. #}
+<form method="post" action="{% url 'choose_design' %}" class="design-picker{% if compact %} compact{% endif %}">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% if compact %}<span class="dp-label">Site design</span>{% endif %}
+  <div class="dp-options">
+    {% for d in designs %}
+      <button name="design" value="{{ d.key }}" class="dp-option dp-{{ d.key }}{% if d.key == design %} on{% endif %}" {% if d.key == design %}aria-current="true"{% endif %} title="{{ d.blurb }}">
+        <span class="dp-swatch" aria-hidden="true"></span>
+        <span class="dp-text"><b>{{ d.name }}</b>{% if not compact %}<small>{{ d.blurb }}{% if d.key == "a" %} (default){% endif %}</small>{% endif %}</span>
+      </button>
+    {% endfor %}
+  </div>
+</form>

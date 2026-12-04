@@ -1,0 +1,37 @@
+{# Sports News design (key "b"): score ticker, wordmark and a menu drawer (a <details>, no JavaScript needed). #}
+{% if ticker %}
+<div class="ticker" aria-label="Latest scores">
+  <span class="live">{% if ticker.0.status != 'final' %}NEXT{% else %}LATEST{% endif %}</span>
+  <div class="ticker-window"><div class="ticker-run">
+    {% for pass in "12" %}{% for g in ticker %}
+      <a href="{% url 'game_detail' g.pk %}" {% if forloop.parentloop.counter == 2 %}aria-hidden="true" tabindex="-1"{% endif %}>CT{{ g.court }} {{ g|side:"A" }}
+        <b>{% if g.status == 'final' %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.start_time|time:"g:i" }}{% endif %}</b> {{ g|side:"B" }}</a>
+    {% endfor %}{% endfor %}
+  </div></div>
+</div>
+{% endif %}
+<header class="topbar">
+  <div class="inner">
+    <a class="logo" href="{% url 'home' %}">RALLY<i>.</i></a>
+    <details class="drawer">
+      <summary aria-label="Menu"><span></span><span></span><span></span></summary>
+      <nav class="drawer-panel">
+        {% if user.is_authenticated %}
+          {% if user|is_player %}
+            <a href="{% url 'player_dashboard' %}">Home</a>
+            <a href="{% url 'player_stats' %}">My stats</a>
+          {% else %}
+            <a href="{% url 'dashboard' %}">Dashboard</a>
+            <a href="{% url 'competition_create' %}">New league or tournament</a>
+          {% endif %}
+          <a href="{% url 'account' %}">Account · {{ user|display_name }}</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>
+        {% else %}
+          <a href="{% url 'home' %}">Join with a code</a>
+          <a href="{% url 'login' %}">Log in</a>
+          <a href="{% url 'signup' %}">Sign up</a>
+        {% endif %}
+      </nav>
+    </details>
+  </div>
+</header>

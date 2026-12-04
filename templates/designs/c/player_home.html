@@ -1,0 +1,57 @@
+<div class="c-hello"><h1>Hi, {{ user.first_name|default:user.username }}</h1></div>
+<div class="ph-grid">
+<div class="ph-main">
+{% include "designs/_attention.html" %}
+<div class="c-tl">
+  {% for g in upcoming %}
+    <div class="ev{% if forloop.first %} now{% endif %}"><div class="dot"></div>
+      <div class="when">{{ g.session.date|date:"D, M j" }} · {{ g.start_time|time:"g:i A" }}</div>
+      <a class="c-card" href="{% url 'game_detail' g.pk %}">
+        <div class="row"><div><h3>Court {{ g.court }}</h3><p>{{ g.session.competition.name }} · {{ g.format_label }}</p></div>{% if forloop.first %}<span class="tag">Next</span>{% endif %}</div>
+        {% if g.my_side == "A" %}{% with us=g|side:"A" them=g|side:"B" %}
+          <div class="vsrow"><span class="av">{{ us|initials }}</span><b>{{ us }}</b><span class="vs">VS</span><span class="av alt">{{ them|initials }}</span><b>{{ them }}</b></div>
+        {% endwith %}{% else %}{% with us=g|side:"B" them=g|side:"A" %}
+          <div class="vsrow"><span class="av">{{ us|initials }}</span><b>{{ us }}</b><span class="vs">VS</span><span class="av alt">{{ them|initials }}</span><b>{{ them }}</b></div>
+        {% endwith %}{% endif %}
+      </a>
+    </div>
+  {% endfor %}
+
+  {% for m in recent %}
+    <div class="ev"><div class="dot"></div>
+      <div class="when">{{ m.date|date:"D, M j" }} · {{ m.game.start_time|time:"g:i A" }}</div>
+      <a class="c-card" href="{% url 'game_detail' m.game.pk %}">
+        <div class="row"><h3>{% if m.won %}Won{% else %}Lost{% endif %} vs {{ m.opponent_name }}</h3><span class="tag{% if not m.won %} l{% endif %}">{% if m.won %}W{% else %}L{% endif %}</span></div>
+        <p>{{ m.competition.name }} · with {{ m.partner }}</p>
+        <div class="sc">{% for s in m.my_scores %}<span class="{% if s.0 > s.1 %}w{% endif %}">{{ s.0 }}–{{ s.1 }}</span>{% endfor %}</div>
+      </a>
+    </div>
+  {% endfor %}
+
+  {% for r in medals %}
+    <div class="ev"><div class="dot"></div>
+      <div class="when">{{ r.entry.division.competition.start_date|date:"M Y" }}</div>
+      <a class="c-card medal" href="{% url 'player_dashboard' %}?p={{ r.entry.pk }}"><span class="m">{% if r.medal == 'gold' %}🥇{% elif r.medal == 'silver' %}🥈{% else %}🥉{% endif %}</span><div><h3>{{ r.medal|capfirst }} medal</h3><p>{{ r.how }} · {{ r.entry.division.competition.name }}</p></div></a>
+    </div>
+  {% endfor %}
+
+  {% if not upcoming and not recent %}
+    <div class="ev now"><div class="dot"></div><div class="when">Get started</div><div class="c-card"><h3>Your feed is empty</h3><p>Join a league with the code from your organizer and your games show up here.</p></div></div>
+  {% endif %}
+</div>
+
+</div>
+<aside class="ph-side">
+<h2 class="c-h2">Your leagues</h2>
+<div class="c-leagues">
+  {% for p in players %}
+    <a class="c-league" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
+      <div><h3>{{ p.division.competition.name }}</h3><p>{{ p.division }}{% if p.team %} · {{ p.team.name }}{% endif %}</p></div>
+      <div class="big">{% if p.record.rank %}#{{ p.record.rank }}{% else %}–{% endif %}<small>{% if p.record.out_of %}of {{ p.record.out_of }}{% endif %}</small></div>
+    </a>
+  {% endfor %}
+</div>
+<h2 class="c-h2">Join with a code</h2>
+<div class="c-join">{% include "designs/_join_form.html" with label="→" %}</div>
+</aside>
+</div>

@@ -10,6 +10,13 @@
       <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
       <dt>Account type</dt><dd>{{ role|capfirst }}</dd>
     </dl>
+    <form method="post" action="{% url 'logout' %}" style="margin-top:1rem">{% csrf_token %}<button class="btn">Log out</button></form>
+  </div>
+
+  <div class="card" id="design">
+    <h2>Site design</h2>
+    <p class="muted">Pick how Rally looks on this device. You can switch back any time.</p>
+    {% include "designs/_picker.html" %}
   </div>
 
   <div class="card" style="border-color:#f3c7c3">

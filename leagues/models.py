@@ -318,3 +318,13 @@ def is_organizer(user):
 
 def is_player(user):
     return account_role(user) == Profile.PLAYER
+
+
+class DesignChoice(models.Model):
+    """The site design an account last picked (see leagues/design.py), so it follows them to
+    any device they log in on. Guests keep theirs in a cookie only."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="design_choice")
+    design = models.CharField(max_length=1)
+
+    def __str__(self):
+        return f"{self.user.username}: {self.design}"
