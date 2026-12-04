@@ -1,41 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Welcome{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="eyebrow"><span class="dot" style="background:var(--ball)"></span> Rally · pickleball leagues</div>
-  <h1>Join your league</h1>
-  <p>Enter the code your organizer gave you.</p>
-
-  <div class="hero-cards">
-    <div class="hero-card">
-      <h2>🏓 I'm a player</h2>
-      <p class="muted">Enter your <b>player code</b> to join your division. You'll need a free account so your games and stats are saved.</p>
-      <form method="post">{% csrf_token %}
-        <input class="code-input" type="text" name="code" placeholder="PLAYER CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Player code">
-        <button class="btn primary block" style="margin-top:.6rem">Join</button>
-      </form>
-      <div class="hero-account">
-        <span class="muted">Have an account?</span>
-        <div class="hero-account-buttons">
-          <a class="btn" href="{% url 'login' %}">Log in</a>
-          <a class="btn ball" href="{% url 'signup' %}">Sign up</a>
-        </div>
-      </div>
-    </div>
-
-    <div class="hero-card">
-      <h2>👀 Family &amp; friends</h2>
-      <p class="muted">Enter a <b>spectator code</b> to follow the schedule, scores and standings. No account needed.</p>
-      <form method="post">{% csrf_token %}
-        <input class="code-input" type="text" name="code" placeholder="SPECTATOR CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Spectator code">
-        <button class="btn block" style="margin-top:.6rem">Follow along</button>
-      </form>
-    </div>
-  </div>
-</section>
+{% include "designs/"|add:design|add:"/front.html" %}
 
 {% if spectating %}
-<section class="card" style="margin:1.25rem auto 0;max-width:760px">
+<section class="card following">
   <h2>You're following</h2>
   {% for c in spectating %}
     <a class="div-card card" style="margin-top:.6rem" href="{% url 'overview' c.pk %}"><b>{{ c.name }}</b><br><span class="muted">{{ c.location }}</span></a>

@@ -139,11 +139,18 @@ def player_home(request, players):
         if scoring.player_can_submit(g, me) or scoring.player_can_respond(g, me):
             attention.append(g)
     upcoming.sort(key=lambda g: (g.session.date, g.start_minute))
+    history = player_history(request.user)
+    records = {r.entry.pk: r for r in history["records"]}
     for p in players:
         p.next_game = next((g for g in upcoming if g.me.pk == p.pk), None)
+        p.record = records.get(p.pk)
+    recent = history["matches"][:6]
     return render(request, "leagues/player_home.html", {
         "players": players, "upcoming": upcoming[:5], "attention": attention,
-        "career": player_history(request.user)["career"],
+        "career": history["career"],
+        # Used by the B and C designs: latest results, last-five form (oldest first) and medals.
+        "recent": recent, "form": [m.won for m in reversed(recent[:5])],
+        "medals": history["medals"], "medal_counts": history["medal_counts"],
     })
 
 

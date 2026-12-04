@@ -1,0 +1,10 @@
+{# Design C: the top three on a podium above the table (2nd, 1st, 3rd). #}
+<div class="c-podium" aria-label="Top three">
+  {% for r in rows|slice:":3" %}
+    <a class="pc p{{ forloop.counter }}" href="#row-{{ r.key }}">
+      <span class="av">{{ r.name|initials }}</span>
+      <b>{{ r.name }}</b><small>{{ r.wins }}–{{ r.losses }} · {{ r.points_for }} pts</small>
+      <span class="blk">{{ r.rank }}</span>
+    </a>
+  {% endfor %}
+</div>

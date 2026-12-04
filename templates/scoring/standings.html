@@ -16,6 +16,7 @@
   {% for d in divisions %}<a href="?division={{ d.pk }}&sort={{ sort }}" class="{% if d == current %}active{% endif %}"><span class="dot bg-{{ d.kind }}"></span> {{ d }}</a>{% endfor %}
 </div>
 {% if current %}
+{% if design == "c" and rows|length >= 3 and rows.0.played %}{% include "designs/c/podium.html" %}{% endif %}
 <div class="card flush">
   <div class="card-head" style="padding:1rem 1rem .25rem">
     <h2>{{ current }}</h2>
@@ -30,7 +31,8 @@
     {% for r in rows %}
       <tr id="row-{{ r.key }}" class="{% if r.key in my_keys %}mine{% endif %}{% if advance and forloop.counter == advance %} cutoff{% endif %}">
         <td class="rank">{{ r.rank }}</td>
-        <td><b>{{ r.name }}</b>{% if r.detail %}<br><span class="muted" style="font-size:.82rem">{{ r.detail }}</span>{% endif %}</td>
+        <td><b>{{ r.name }}</b>{% if r.detail %}<br><span class="muted" style="font-size:.82rem">{{ r.detail }}</span>{% endif %}
+          {% if design == "a" and r.played %}<span class="winbar" title="{{ r.wins }} of {{ r.played }} matches won"><i style="width:{% widthratio r.wins r.played 100 %}%"></i></span>{% endif %}</td>
         <td class="num">{{ r.played }}</td><td class="num"><b>{{ r.wins }}</b></td><td class="num">{{ r.losses }}</td>
         <td class="num"><b>{{ r.points_for }}</b></td>
       </tr>

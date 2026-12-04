@@ -1,9 +1,10 @@
 from django.urls import path
 
-from . import views
+from . import design, views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("design/", design.choose, name="choose_design"),
     path("join/<str:code>/", views.join, name="join"),
     path("join/<str:code>/confirm/", views.join_confirm, name="join_confirm"),
     path("qr/<str:code>.svg", views.qr_svg, name="qr"),

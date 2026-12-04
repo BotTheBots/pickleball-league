@@ -1,0 +1,21 @@
+<section class="a-front">
+  <svg class="a-ball" viewBox="0 0 390 260" aria-hidden="true"><circle cx="310" cy="90" r="150" fill="#14774c"/><circle cx="215" cy="140" r="100" fill="#d7f04b"/>
+    <g fill="#b6cf2c"><circle cx="178" cy="108" r="9"/><circle cx="235" cy="98" r="9"/><circle cx="205" cy="155" r="9"/><circle cx="258" cy="152" r="9"/><circle cx="166" cy="168" r="9"/><circle cx="220" cy="203" r="9"/><circle cx="262" cy="203" r="9"/></g></svg>
+  <div class="a-front-body">
+    <h1>Your league,<br>in your pocket.</h1>
+    <p>Join your league with the code from your organizer.</p>
+    <form method="post" class="a-code">{% csrf_token %}
+      <input class="code-input" type="text" name="code" placeholder="PLAYER CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Player code">
+      <button class="btn ball block">Join as a player</button>
+    </form>
+    <p class="fine">You'll need a free account so your games and stats are saved.</p>
+    <details class="a-spectate">
+      <summary>Just watching? <b>Use a spectator code</b></summary>
+      <form method="post">{% csrf_token %}
+        <input class="code-input" type="text" name="code" placeholder="SPECTATOR CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Spectator code">
+        <button class="btn block">Follow along</button>
+      </form>
+    </details>
+    <div class="a-account"><span>Have an account?</span><a class="btn" href="{% url 'login' %}">Log in</a><a class="btn ghost-light" href="{% url 'signup' %}">Sign up</a></div>
+  </div>
+</section>

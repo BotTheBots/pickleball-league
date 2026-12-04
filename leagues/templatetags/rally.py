@@ -91,3 +91,12 @@ def line_chart(points, key, label, suffix="", ymax=None):
                      f'<circle class="chart-dot" cx="{x(i):.1f}" cy="{y(p[key]):.1f}" r="4.5"/></g>')
     parts.append("</svg>")
     return mark_safe("".join(parts))
+
+
+@register.filter
+def initials(value):
+    """'Pat Player' -> 'PP'; a user gives their full name or username; 'Chris & Pat' -> 'CP'."""
+    if hasattr(value, "get_full_name"):
+        value = value.get_full_name() or value.username
+    words = [w for w in str(value).replace("&", " ").split() if w[:1].isalnum()]
+    return "".join(w[0] for w in words[:2]).upper() or "?"

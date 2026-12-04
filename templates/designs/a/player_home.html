@@ -1,0 +1,68 @@
+<div class="a-hello">
+  <div><small>{% now "l, M j" %}</small><h1>Hi, {{ user.first_name|default:user.username }}</h1></div>
+</div>
+{% include "designs/_attention.html" %}
+
+{% with g=upcoming.0 %}
+{% if g %}
+<a class="a-next" href="{% url 'game_detail' g.pk %}">
+  <div class="k">Next match · {{ g.session.date|date:"D, M j" }}</div>
+  <div class="row">
+    <div><div class="t">{{ g.start_time|time:"g:i A" }}</div><div class="sub">{{ g.session.competition.name }} · {{ g.division }}</div></div>
+    <div class="c"><span>Court</span><b>{{ g.court }}</b></div>
+  </div>
+  <div class="vs">
+    {% if g.my_side == "A" %}
+      <div>{{ g|side:"A" }}<i>you</i></div><i class="x">vs</i><div>{{ g|side:"B" }}<i>{{ g|names:"B" }}</i></div>
+    {% else %}
+      <div>{{ g|side:"B" }}<i>you</i></div><i class="x">vs</i><div>{{ g|side:"A" }}<i>{{ g|names:"A" }}</i></div>
+    {% endif %}
+  </div>
+  <div class="meta"><span>{{ g.format_label }} · games to 11</span><span>Details ›</span></div>
+</a>
+{% else %}
+<div class="a-next empty"><div class="k">Next match</div><div class="sub">No upcoming games{% if not players %} yet. Join a league below to get started{% endif %}.</div></div>
+{% endif %}
+{% endwith %}
+
+<div class="a-chips">
+  <a class="a-chip" href="{% url 'player_stats' %}"><b>{{ career.wins }}–{{ career.losses }}</b><span>Record</span></a>
+  <a class="a-chip" href="{% url 'player_stats' %}"><b>{{ career.win_pct }}%</b><span>Win rate</span></a>
+  <a class="a-chip" href="{% url 'player_stats' %}"><b>{% if medal_counts.gold %}🥇{% endif %}{% if medal_counts.silver %}🥈{% endif %}{% if medal_counts.bronze %}🥉{% endif %}{% if not medals %}0{% endif %}</b><span>Medals</span></a>
+</div>
+
+<div class="a-sec"><h2>Your leagues</h2></div>
+<div class="a-scroller">
+  {% for p in players %}
+    <a class="a-league kind-{{ p.division.kind }}" href="{% url 'player_dashboard' %}?p={{ p.pk }}">
+      <div class="d">{{ p.division }}</div>
+      <h3>{{ p.division.competition.name }}</h3>
+      <div class="r">
+        <div>{% if p.record.rank %}<b>#{{ p.record.rank }}</b> <span class="muted">of {{ p.record.out_of }}</span>{% else %}<span class="muted">No games yet</span>{% endif %}</div>
+        <span class="pill">{% if p.record.result.medal == 'gold' %}🥇 Gold{% elif p.record.result.medal == 'silver' %}🥈 Silver{% elif p.record.result.medal == 'bronze' %}🥉 Bronze{% elif p.withdrawn %}Left{% elif p.next_game %}{{ p.next_game.session.date|date:"M j" }}{% else %}Done{% endif %}</span>
+      </div>
+    </a>
+  {% empty %}
+    <p class="muted">You haven't joined a league yet.</p>
+  {% endfor %}
+</div>
+
+{% with m=recent.0 %}{% if m %}
+<div class="a-sec"><h2>Last result</h2><a href="{% url 'player_stats' %}">All matches</a></div>
+<a class="a-result" href="{% url 'game_detail' m.game.pk %}">
+  <div class="ct {% if m.won %}won{% else %}lost{% endif %}"><span>{% if m.won %}Won{% else %}Lost{% endif %}</span><b>{{ m.games_won.0 }}–{{ m.games_won.1 }}</b></div>
+  <div><b>vs {{ m.opponent_name }}</b><div class="muted">{{ m.date|date:"M j" }} · {{ m.competition.name }} · with {{ m.partner }}</div><div class="games">{% for s in m.my_scores %}<span class="{% if s.0 > s.1 %}w{% endif %}">{{ s.0 }}–{{ s.1 }}</span>{% endfor %}</div></div>
+</a>
+{% endif %}{% endwith %}
+
+{% if upcoming|length > 1 %}
+<div class="a-sec"><h2>Later</h2></div>
+<div class="a-list">
+  {% for g in upcoming|slice:"1:" %}
+    <a href="{% url 'game_detail' g.pk %}"><div class="ct"><span>Court</span><b>{{ g.court }}</b></div><div><b>{{ g.session.date|date:"D, M j" }} · {{ g.start_time|time:"g:i A" }}</b><div class="muted">vs {% if g.my_side == "A" %}{{ g|side:"B" }}{% else %}{{ g|side:"A" }}{% endif %} · {{ g.session.competition.name }}</div></div></a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="a-sec"><h2>Join a league or tournament</h2></div>
+<div class="a-card"><p class="muted">Enter the code from your organizer.</p>{% include "designs/_join_form.html" %}</div>

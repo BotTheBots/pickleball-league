@@ -1,0 +1,20 @@
+<section class="c-front">
+  <h1>Play more.<br>Track <span>everything.</span></h1>
+  <p class="lead">Your schedule, scores and standings for every league you play in.</p>
+  <details class="c-choice hot" open>
+    <summary><span class="ic">🏓</span><span><b>I'm playing</b><small>Enter your player code</small></span><span class="ar">›</span></summary>
+    <form method="post" class="c-code">{% csrf_token %}
+      <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Player code">
+      <button class="btn primary" aria-label="Join">→</button>
+    </form>
+  </details>
+  <details class="c-choice">
+    <summary><span class="ic">👀</span><span><b>I'm watching</b><small>Follow with a spectator code</small></span><span class="ar">›</span></summary>
+    <form method="post" class="c-code">{% csrf_token %}
+      <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Spectator code">
+      <button class="btn primary" aria-label="Follow">→</button>
+    </form>
+  </details>
+  <a class="c-choice link" href="{% url 'signup' %}"><span class="ic">📋</span><span><b>I'm organizing</b><small>Make an organizer account</small></span><span class="ar">›</span></a>
+  <p class="c-account">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+</section>

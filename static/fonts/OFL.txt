@@ -1,0 +1,3 @@
+Fonts in this folder (Plus Jakarta Sans, Oswald, Roboto Condensed, Roboto Mono, Figtree) are from
+Google Fonts and licensed under the SIL Open Font License 1.1 (Roboto fonts: Apache 2.0 / OFL).
+Latin subset only, self-hosted so the Content Security Policy can stay 'self'-only.

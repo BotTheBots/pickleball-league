@@ -1,0 +1,8 @@
+{% if attention %}
+<div class="attention">
+  <h2>⚡ Needs your attention</h2>
+  {% for g in attention %}
+    <a href="{% url 'game_detail' g.pk %}"><b>{{ g|side:"A" }} vs {{ g|side:"B" }}</b> · {{ g.session.competition.name }}: {% if g.status == 'pending' %}confirm or dispute the score{% else %}enter the score{% endif %} ›</a>
+  {% endfor %}
+</div>
+{% endif %}
