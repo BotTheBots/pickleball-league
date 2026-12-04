@@ -107,5 +107,5 @@ class MedalTests(TestCase):
         champ.user = me
         champ.save()
         page = c.get("/me/stats/")
-        self.assertContains(page, "Trophy case")
+        self.assertContains(page, "Medals")
         self.assertContains(page, "Won the final")

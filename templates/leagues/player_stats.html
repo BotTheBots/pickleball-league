@@ -3,134 +3,151 @@
 {% block content %}
 <div class="page-head">
   <div><div class="muted">{{ user|display_name }}</div><h1>My stats</h1></div>
-  <div class="actions"><a class="btn" href="{% url 'player_dashboard' %}">My games</a></div>
+  <div class="actions"><a class="btn" href="{% url 'player_dashboard' %}">← Home</a></div>
 </div>
 
-{% if medals or records %}
-<h2>Trophy case</h2>
-<div class="medal-counts">
-  <div class="medal-count gold"><span class="medal-emoji">🥇</span><b>{{ medal_counts.gold }}</b><span>Gold</span></div>
-  <div class="medal-count silver"><span class="medal-emoji">🥈</span><b>{{ medal_counts.silver }}</b><span>Silver</span></div>
-  <div class="medal-count bronze"><span class="medal-emoji">🥉</span><b>{{ medal_counts.bronze }}</b><span>Bronze</span></div>
-</div>
-{% if medals %}
-  <div class="medal-list">
+{% if not career.played and not records %}
+  <div class="card empty-state"><div class="icon">📈</div>
+    <p>No matches yet. Your stats, medals and progress appear here once you've played.</p>
+    <p><a class="btn primary" href="{% url 'player_dashboard' %}">Join a league</a></p>
+  </div>
+{% else %}
+
+{# ------------------------------------------------------------ 1. overview #}
+<section class="stats-section">
+  <div class="section-head"><h2>Career</h2><p>Every finished match, in every league and tournament.</p></div>
+  {% if career.played %}
+    <div class="stat-grid">
+      <div class="stat-tile"><b>{{ career.played }}</b><span>Matches</span></div>
+      <div class="stat-tile"><b>{{ career.wins }}–{{ career.losses }}</b><span>Won – lost</span></div>
+      <div class="stat-tile"><b>{{ career.win_pct }}%</b><span>Win rate</span></div>
+      <div class="stat-tile"><b>{{ career.points_for }}</b><span>Points scored</span></div>
+      <div class="stat-tile"><b>{{ career.avg_points }}</b><span>Points per match</span></div>
+    </div>
+  {% else %}
+    <div class="card muted">No finished matches yet. Your numbers appear after your first final score.</div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------ 2. medals + standing #}
+<section class="stats-section grid {% if ongoing %}two{% endif %}">
+  <div class="card">
+    <div class="section-head in-card"><h2>🏆 Medals</h2><p>From finished leagues and tournaments.</p></div>
+    <div class="medal-counts">
+      <div class="medal-count gold"><span class="medal-emoji">🥇</span><b>{{ medal_counts.gold }}</b><span>Gold</span></div>
+      <div class="medal-count silver"><span class="medal-emoji">🥈</span><b>{{ medal_counts.silver }}</b><span>Silver</span></div>
+      <div class="medal-count bronze"><span class="medal-emoji">🥉</span><b>{{ medal_counts.bronze }}</b><span>Bronze</span></div>
+    </div>
     {% for m in medals %}
       <a class="medal-card {{ m.medal }}" href="{% url 'standings' m.entry.division.competition.pk %}?division={{ m.entry.division.pk }}#{{ m.standings_url_fragment }}">
         <span class="medal-emoji big">{% if m.medal == "gold" %}🥇{% elif m.medal == "silver" %}🥈{% else %}🥉{% endif %}</span>
-        <span><b>{{ m.entry.division.competition.name }}</b><br>
-          <span class="muted" style="font-size:.85rem">{{ m.entry.division }} · {{ m.how }} · {{ m.entry.division.competition.start_date|date:"M Y" }}</span></span>
+        <span class="medal-text"><b>{{ m.entry.division.competition.name }}</b>
+          <span class="muted">{{ m.how }} · {{ m.entry.division }} · {{ m.entry.division.competition.start_date|date:"M Y" }}</span></span>
+        <span class="chev">›</span>
       </a>
+    {% empty %}
+      <p class="muted" style="margin:0">No medals yet. Finish top 3 in a league, or reach the last four of a bracket.</p>
     {% endfor %}
   </div>
-{% else %}
-  <p class="muted">No medals yet. Finish in the top 3 of a league, or reach the final four of a bracket.</p>
-{% endif %}
-{% endif %}
 
-{% if ongoing %}
-<h2 style="margin-top:1.25rem">Where you stand now</h2>
-<div class="focus-grid">
-  {% for o in ongoing %}
-    <a class="focus-card" href="{% url 'standings' o.entry.division.competition.pk %}?division={{ o.entry.division.pk }}#{{ o.standings_url_fragment }}" title="Open the full standings at your row">
-      <div class="focus-head">
-        <b>{{ o.entry.division.competition.name }}</b>
-        <span class="badge kind-{{ o.entry.division.kind }}">{{ o.entry.division }}</span>
-      </div>
-      <div class="focus-rank">{% if o.rank %}<b>{{ o.rank }}</b> of {{ o.out_of }}{% else %}Not ranked yet{% endif %}</div>
-      <div class="focus-box">
-        {% for row, d in o.window %}
-          <div class="focus-row {% if d == 0 %}me{% elif d == 1 or d == -1 %}near{% else %}far{% endif %}">
-            <span class="focus-pos">{{ row.rank }}</span>
-            <span class="focus-name">{{ row.name }}</span>
-            <span class="focus-stat">{{ row.wins }}–{{ row.losses }} · {{ row.points_for }} pts</span>
+  {% if ongoing %}
+  <div class="card">
+    <div class="section-head in-card"><h2>📍 Where you stand now</h2><p>Tap to see the full standings at your row.</p></div>
+    <div class="stack">
+      {% for o in ongoing %}
+        <a class="focus-card" href="{% url 'standings' o.entry.division.competition.pk %}?division={{ o.entry.division.pk }}#{{ o.standings_url_fragment }}">
+          <div class="focus-head">
+            <span><b>{{ o.entry.division.competition.name }}</b><br><span class="badge kind-{{ o.entry.division.kind }}">{{ o.entry.division }}</span></span>
+            <span class="focus-rank">{% if o.rank %}<b>{{ o.rank }}</b><small>of {{ o.out_of }}</small>{% else %}<small>Not ranked yet</small>{% endif %}</span>
           </div>
-        {% endfor %}
-      </div>
-      <div class="focus-more">See full standings →</div>
-    </a>
-  {% endfor %}
-</div>
-{% endif %}
-
-{% if not career.played %}
-  <div class="card empty-state"><div class="icon">📈</div>
-    <p>No finished matches yet. Your stats and progress appear here once your first score is final.</p>
-    {% if not entries %}<p><a href="{% url 'home' %}">Enter a join code</a> to get started.</p>{% endif %}
+          {% if o.window %}
+          <div class="focus-box">
+            {% for row, d in o.window %}
+              <div class="focus-row {% if d == 0 %}me{% elif d == 1 or d == -1 %}near{% else %}far{% endif %}">
+                <span class="focus-pos">{{ row.rank }}</span>
+                <span class="focus-name">{{ row.name }}{% if d == 0 %} <span class="you">You</span>{% endif %}</span>
+                <span class="focus-stat">{{ row.wins }}–{{ row.losses }} · {{ row.points_for }} pts</span>
+              </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="focus-more">Full standings ›</div>
+        </a>
+      {% endfor %}
+    </div>
   </div>
-{% else %}
-
-<h2>Career</h2>
-<div class="stat-grid" style="margin-bottom:1.25rem">
-  <div class="stat-tile"><b>{{ career.played }}</b><span>Matches</span></div>
-  <div class="stat-tile"><b>{{ career.wins }}–{{ career.losses }}</b><span>Won – lost</span></div>
-  <div class="stat-tile"><b>{{ career.win_pct }}%</b><span>Win rate</span></div>
-  <div class="stat-tile"><b>{{ career.points_for }}</b><span>Points scored</span></div>
-  <div class="stat-tile"><b>{{ career.avg_points }}</b><span>Points per match</span></div>
-</div>
-
-<h2>Progress</h2>
-<div class="grid two" style="margin-bottom:1.25rem">
-  <div class="card">
-    <h3 style="margin-bottom:.1rem">Win rate over time</h3>
-    <p class="muted" style="font-size:.82rem;margin:0 0 .4rem">Career win % after each day you played. Hover a dot for details.</p>
-    {% line_chart progress "win_pct" "Career win percentage after each day played" "%" 100 %}
-  </div>
-  <div class="card">
-    <h3 style="margin-bottom:.1rem">Points per match</h3>
-    <p class="muted" style="font-size:.82rem;margin:0 0 .4rem">Your average points per match on each day you played.</p>
-    {% line_chart progress "avg_points" "Average points per match on each day played" %}
-  </div>
-</div>
-{% endif %}
-
-{% if records %}
-<h2>By league &amp; tournament</h2>
-<div class="card flush" style="margin-bottom:1.25rem">
-  <div class="table-wrap"><table>
-    <tr><th>Competition</th><th>Division</th><th>{% if records.0.entry.division.is_scramble %}Played as{% else %}Team / name{% endif %}</th>
-      <th class="num">Rank</th><th class="num">W–L</th><th class="num">Points</th><th class="num">Win %</th><th>Result</th></tr>
-    {% for r in records %}
-      <tr>
-        <td><a href="{% url 'overview' r.entry.division.competition.pk %}"><b>{{ r.entry.division.competition.name }}</b></a><br>
-          <span class="muted" style="font-size:.82rem">{{ r.entry.division.competition.get_kind_display }} · {{ r.entry.division.competition.start_date|date:"M Y" }}</span></td>
-        <td><span class="badge kind-{{ r.entry.division.kind }}">{{ r.entry.division }}</span></td>
-        <td>{% if r.entry.team %}{{ r.entry.team.name }}{% else %}{{ r.entry.name }}{% endif %}</td>
-        <td class="num">{% if r.rank and r.totals.played %}{{ r.rank }} of {{ r.out_of }}{% else %}—{% endif %}</td>
-        <td class="num">{{ r.totals.wins }}–{{ r.totals.losses }}</td>
-        <td class="num">{{ r.totals.points_for }}</td>
-        <td class="num">{% if r.totals.played %}{{ r.totals.win_pct }}%{% else %}—{% endif %}</td>
-        <td style="white-space:nowrap">{% if r.result.medal == "gold" %}🥇 Gold{% elif r.result.medal == "silver" %}🥈 Silver{% elif r.result.medal == "bronze" %}🥉 Bronze{% elif r.result.status == "ongoing" %}<span class="muted">In progress</span>{% elif r.result.status == "finished" %}<span class="muted">Finished</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-      </tr>
-    {% endfor %}
-  </table></div>
-</div>
-{% endif %}
+  {% endif %}
+</section>
 
 {% if career.played %}
-<div class="page-head" style="margin-bottom:.5rem">
-  <h2 style="margin:0">Match history</h2>
+{# ------------------------------------------------------------ 3. progress #}
+<section class="stats-section">
+  <div class="section-head"><h2>Progress</h2><p>Hover or tap a dot for that day's details.</p></div>
+  <div class="grid two">
+    <div class="card">
+      <h3 style="margin-bottom:.1rem">Win rate over time</h3>
+      <p class="muted" style="font-size:.82rem;margin:0 0 .4rem">Career win % after each day you played.</p>
+      {% line_chart progress "win_pct" "Career win percentage after each day played" "%" 100 %}
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:.1rem">Points per match</h3>
+      <p class="muted" style="font-size:.82rem;margin:0 0 .4rem">Your average on each day you played.</p>
+      {% line_chart progress "avg_points" "Average points per match on each day played" %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ 4. per competition #}
+{% if records %}
+<section class="stats-section">
+  <div class="section-head"><h2>By league &amp; tournament</h2><p>Your record and result in each one.</p></div>
+  <div class="card flush">
+    <div class="table-wrap"><table>
+      <tr><th>Competition</th><th>Team / name</th><th class="num">Rank</th><th class="num">W–L</th><th class="num">Points</th><th>Result</th></tr>
+      {% for r in records %}
+        <tr>
+          <td><a href="{% url 'overview' r.entry.division.competition.pk %}"><b>{{ r.entry.division.competition.name }}</b></a><br>
+            <span class="badge kind-{{ r.entry.division.kind }}">{{ r.entry.division }}</span>
+            <span class="muted" style="font-size:.8rem">{{ r.entry.division.competition.start_date|date:"M Y" }}</span></td>
+          <td>{% if r.entry.team %}{{ r.entry.team.name }}{% else %}{{ r.entry.name }}{% endif %}</td>
+          <td class="num">{% if r.rank and r.totals.played %}{{ r.rank }} of {{ r.out_of }}{% else %}—{% endif %}</td>
+          <td class="num">{{ r.totals.wins }}–{{ r.totals.losses }}</td>
+          <td class="num">{{ r.totals.points_for }}</td>
+          <td style="white-space:nowrap">{% if r.result.medal == "gold" %}🥇 Gold{% elif r.result.medal == "silver" %}🥈 Silver{% elif r.result.medal == "bronze" %}🥉 Bronze{% elif r.result.status == "ongoing" %}<span class="badge">In progress</span>{% elif r.result.status == "finished" %}<span class="muted">Finished</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </table></div>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ 5. match history #}
+{% if career.played %}
+<section class="stats-section">
+  <div class="section-head"><h2>Match history</h2><p>Newest first. Tap a score for the match.</p></div>
   {% if competitions|length > 1 %}
-  <div class="actions pills" style="margin:0">
+  <div class="pills">
     <a href="?" class="{% if not comp_filter %}active{% endif %}">All</a>
     {% for c in competitions %}<a href="?competition={{ c.pk }}" class="{% if comp_filter == c.pk %}active{% endif %}">{{ c.name }}</a>{% endfor %}
   </div>
   {% endif %}
-</div>
-<div class="card flush">
-  <div class="table-wrap"><table>
-    <tr><th>Date</th><th>Competition</th><th>Partner</th><th>Opponents</th><th>Score</th><th class="num">Result</th></tr>
-    {% for m in matches %}
-      <tr>
-        <td style="white-space:nowrap">{{ m.date|date:"M j, Y" }}</td>
-        <td>{{ m.competition.name }}<br><span class="muted" style="font-size:.82rem">{{ m.division }}{% if m.stage == 'bracket' %} · {{ m.competition.bracket_label }}{% endif %}</span></td>
-        <td>{{ m.partner }}</td>
-        <td>{{ m.opponents }}</td>
-        <td class="tabular"><a href="{% url 'game_detail' m.game.pk %}">{{ m.score_text }}</a></td>
-        <td class="num">{% if m.won %}<span class="result-w">W</span>{% else %}<span class="result-l">L</span>{% endif %}</td>
-      </tr>
-    {% empty %}<tr><td colspan="6" class="muted">No finished matches in this competition yet.</td></tr>{% endfor %}
-  </table></div>
-</div>
+  <div class="card flush">
+    <div class="table-wrap"><table>
+      <tr><th>Date</th><th>Competition</th><th>Partner</th><th>Opponents</th><th>Score</th><th class="num">Result</th></tr>
+      {% for m in matches %}
+        <tr>
+          <td style="white-space:nowrap">{{ m.date|date:"M j, Y" }}</td>
+          <td>{{ m.competition.name }}<br><span class="muted" style="font-size:.82rem">{{ m.division }}{% if m.stage == 'bracket' %} · {{ m.competition.bracket_label }}{% endif %}</span></td>
+          <td>{{ m.partner }}</td>
+          <td>{{ m.opponents }}</td>
+          <td class="tabular"><a href="{% url 'game_detail' m.game.pk %}">{{ m.score_text }}</a></td>
+          <td class="num">{% if m.won %}<span class="result-w">W</span>{% else %}<span class="result-l">L</span>{% endif %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="muted">No finished matches in this competition yet.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

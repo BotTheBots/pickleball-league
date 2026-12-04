@@ -155,6 +155,9 @@ if os.environ.get("RENDER"):
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
     }
+else:
+    # Locally, always serve the current files from static/ (never an older collected copy).
+    WHITENOISE_AUTOREFRESH = True
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'account_home'

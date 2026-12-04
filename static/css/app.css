@@ -370,3 +370,33 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
 /* Standings rows can be linked to (#row-12); the linked row is highlighted below the sticky top bar. */
 tr[id^="row-"] { scroll-margin-top: 90px; }
 tr[id^="row-"]:target td { background: #f5fbe0; box-shadow: inset 0 2px 0 var(--ball), inset 0 -2px 0 var(--ball); }
+
+/* ---------- stats page sections ---------- */
+.stats-section { margin-top: 1.75rem; }
+.stats-section:first-of-type { margin-top: .5rem; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem 1rem;
+  flex-wrap: wrap; margin-bottom: .7rem; }
+.section-head h2 { margin: 0; }
+.section-head p { margin: 0; color: var(--muted); font-size: .85rem; }
+.section-head.in-card { display: block; margin-bottom: .9rem; }
+.section-head.in-card p { margin-top: .15rem; }
+.stats-section.grid { align-items: start; }
+
+.medal-counts { margin-bottom: .9rem; }
+.medal-count { box-shadow: none; background: #fafbf9; padding: .65rem .5rem; }
+.medal-count .medal-emoji { display: block; margin-bottom: .15rem; }
+.medal-card { margin-top: .5rem; }
+.medal-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.medal-text .muted { font-size: .82rem; }
+.chev { color: var(--muted); font-size: 1.4rem; line-height: 1; }
+
+.focus-card { box-shadow: none; padding: .75rem .85rem; }
+.focus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
+.focus-head .badge { margin-top: .2rem; }
+.focus-rank { margin: 0; text-align: right; line-height: 1.1; white-space: nowrap; }
+.focus-rank b { display: block; font-size: 1.6rem; color: var(--brand); }
+.focus-rank small { color: var(--muted); font-size: .78rem; }
+.focus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.you { font-size: .65rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #fff;
+  background: var(--brand); padding: .05rem .35rem; border-radius: 999px; vertical-align: middle; }
+.focus-more { text-align: right; }
