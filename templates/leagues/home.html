@@ -2,50 +2,40 @@
 {% block title %}Welcome{% endblock %}
 {% block content %}
 <section class="hero">
-  <div>
-    <div class="eyebrow"><span class="dot" style="background:var(--ball)"></span> Rally · pickleball leagues</div>
-    <h1>Join your league</h1>
-    <p>Enter the code from your organizer.</p>
-    <form method="post" style="max-width:420px;margin-top:1rem">
-      {% csrf_token %}
-      <input class="code-input" type="text" name="code" placeholder="CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Join or spectator code">
-      <button class="btn ball block" style="margin-top:.6rem">Continue</button>
-    </form>
-    <div class="code-hints">
-      <span><b>Player code</b> → join your division</span>
-      <span><b>Spectator code</b> → follow along, no account</span>
+  <div class="eyebrow"><span class="dot" style="background:var(--ball)"></span> Rally · pickleball leagues</div>
+  <h1>Join your league</h1>
+  <p>Enter the code your organizer gave you.</p>
+
+  <div class="hero-cards">
+    <div class="hero-card">
+      <h2>🏓 I'm a player</h2>
+      <p class="muted">Enter your <b>player code</b> to join your division. You'll need a free account so your games and stats are saved.</p>
+      <form method="post">{% csrf_token %}
+        <input class="code-input" type="text" name="code" placeholder="PLAYER CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Player code">
+        <button class="btn primary block" style="margin-top:.6rem">Join</button>
+      </form>
+      <div class="hero-account">
+        <span class="muted">Have an account?</span>
+        <div class="hero-account-buttons">
+          <a class="btn" href="{% url 'login' %}">Log in</a>
+          <a class="btn ball" href="{% url 'signup' %}">Sign up</a>
+        </div>
+      </div>
     </div>
-    <p style="margin:1rem 0 0;font-size:.9rem">Have an account? <a class="light" href="{% url 'login' %}">Log in</a> · New? <a class="light" href="{% url 'signup' %}">Sign up</a></p>
+
+    <div class="hero-card">
+      <h2>👀 Family &amp; friends</h2>
+      <p class="muted">Enter a <b>spectator code</b> to follow the schedule, scores and standings. No account needed.</p>
+      <form method="post">{% csrf_token %}
+        <input class="code-input" type="text" name="code" placeholder="SPECTATOR CODE" maxlength="10" autocomplete="off" autocapitalize="characters" required aria-label="Spectator code">
+        <button class="btn block" style="margin-top:.6rem">Follow along</button>
+      </form>
+    </div>
   </div>
-  <svg class="court-art" viewBox="0 0 440 240" role="img" aria-label="A pickleball court with a ball in the air">
-    <!-- court surface (44 × 20 ft) with the non-volley zone ("kitchen") on each side of the net -->
-    <rect x="20" y="40" width="400" height="182" rx="6" fill="#1d8656"/>
-    <rect x="156" y="40" width="128" height="182" fill="#27996a"/>
-    <g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.5">
-      <rect x="20" y="40" width="400" height="182" rx="6"/>
-      <line x1="156" y1="40" x2="156" y2="222"/>
-      <line x1="284" y1="40" x2="284" y2="222"/>
-      <line x1="20" y1="131" x2="156" y2="131"/>
-      <line x1="284" y1="131" x2="420" y2="131"/>
-    </g>
-    <!-- net with posts -->
-    <rect x="217" y="34" width="6" height="194" rx="2" fill="#0b3b26" opacity=".85"/>
-    <circle cx="220" cy="34" r="5" fill="#0b3b26"/><circle cx="220" cy="228" r="5" fill="#0b3b26"/>
-    <!-- ball flight -->
-    <path d="M86 176 Q 210 -20 338 92" fill="none" stroke="#d7f04b" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".9"/>
-    <ellipse cx="338" cy="206" rx="16" ry="4" fill="#0b3b26" opacity=".35"/>
-    <g class="ball-bounce">
-      <circle cx="338" cy="92" r="17" fill="#d7f04b"/>
-      <g fill="#7f9419" opacity=".55">
-        <circle cx="331" cy="85" r="2.6"/><circle cx="344" cy="84" r="2.6"/><circle cx="338" cy="97" r="2.6"/>
-        <circle cx="328" cy="97" r="2.2"/><circle cx="348" cy="96" r="2.2"/>
-      </g>
-    </g>
-  </svg>
 </section>
 
 {% if spectating %}
-<section class="card" style="margin-top:1.25rem">
+<section class="card" style="margin:1.25rem auto 0;max-width:760px">
   <h2>You're following</h2>
   {% for c in spectating %}
     <a class="div-card card" style="margin-top:.6rem" href="{% url 'overview' c.pk %}"><b>{{ c.name }}</b><br><span class="muted">{{ c.location }}</span></a>
