@@ -10,6 +10,7 @@ urlpatterns = [
     path("me/", views.player_dashboard, name="player_dashboard"),
     path("me/stats/", views.player_stats, name="player_stats"),
     path("account/", views.account_home, name="account_home"),
+    path("account/settings/", views.account, name="account"),
     path("c/<int:pk>/view/", views.overview, name="overview"),
 
     path("accounts/signup/", views.signup, name="signup"),

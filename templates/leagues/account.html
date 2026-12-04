@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<div style="max-width:640px;margin:0 auto" class="stack">
+  <div class="card">
+    <h1>Account</h1>
+    <dl class="kv">
+      <dt>Name</dt><dd>{{ user.get_full_name|default:"—" }}</dd>
+      <dt>Username</dt><dd>{{ user.username }}</dd>
+      <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
+      <dt>Account type</dt><dd>{{ role|capfirst }}</dd>
+    </dl>
+  </div>
+
+  <div class="card" style="border-color:#f3c7c3">
+    <h2 style="color:var(--danger)">Delete account</h2>
+    {% if user.is_superuser %}
+      <p class="muted">This is the superuser account, which can't be deleted from here.</p>
+    {% else %}
+      <p>This permanently deletes your login, your email address and {% if role == "player" %}your stats page{% else %}your organizer access{% endif %}. It can't be undone.</p>
+
+      {% if role == "player" %}
+        {% if entries %}
+          <p class="muted">Your name stays on the rosters and results of the leagues you played in, so other players' standings and history stay correct. It just won't be linked to an account anymore:</p>
+          <ul>{% for e in entries %}<li>{{ e.division.competition.name }} · {{ e.division }}</li>{% endfor %}</ul>
+        {% endif %}
+      {% else %}
+        {% if handed %}
+          <p><b>Handed over to a co-admin</b> (they become the organizer):</p>
+          <ul>{% for comp, heir in handed %}<li>{{ comp.name }} → {{ heir|display_name }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if deleted %}
+          <div class="callout bad" style="margin-bottom:.75rem"><b>Deleted with your account</b> (no co-admin to take over), including all their players, schedules and scores:
+            <ul style="margin:.3rem 0 0">{% for comp, _ in deleted %}<li>{{ comp.name }}</li>{% endfor %}</ul>
+            To keep one, add a co-admin to it first.</div>
+        {% endif %}
+        {% if not handed and not deleted %}<p class="muted">You don't own any leagues or tournaments.</p>{% endif %}
+      {% endif %}
+
+      {% if error %}<div class="callout bad" style="margin-bottom:.75rem">{{ error }}</div>{% endif %}
+      <form method="post" class="form" data-confirm="Delete your account permanently?">{% csrf_token %}
+        <div><label for="pw">Enter your password to confirm</label><input id="pw" type="password" name="password" autocomplete="current-password" required></div>
+        <div><label style="font-weight:400"><input type="checkbox" name="confirm" value="1" required> I understand this can't be undone</label></div>
+        <button class="btn danger" name="action" value="delete">Delete my account</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

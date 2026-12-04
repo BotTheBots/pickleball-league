@@ -5,7 +5,7 @@ import qrcode
 import qrcode.image.svg
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -25,7 +25,7 @@ from scoring.standings import division_standings
 from . import access, security
 from .forms import CompetitionForm, CourtCapsForm, PlayerForm, RosterForm, SignupForm, TeamForm
 from .models import Competition, Division, Player, is_organizer, is_player
-from .services import (JoinError, generate_teams, import_roster, join_roster, suggest_court_split,
+from .services import (JoinError, account_deletion_plan, delete_account, generate_teams, import_roster, join_roster, suggest_court_split,
                        validate_player_for_division)
 
 
@@ -152,6 +152,32 @@ def player_stats(request):
     comp_id = int(comp_filter) if comp_filter and comp_filter.isdigit() else None
     data = player_history(request.user, comp_id)
     return render(request, "leagues/player_stats.html", {**data, "comp_filter": comp_id})
+
+
+@login_required
+def account(request):
+    """Account details and account deletion (password required)."""
+    user = request.user
+    handed, deleted = account_deletion_plan(user)
+    error = None
+    if request.method == "POST" and request.POST.get("action") == "delete":
+        if user.is_superuser:
+            error = "The superuser account can't be deleted here."
+        elif not user.check_password(request.POST.get("password", "")):
+            error = "That password isn't right."
+        elif not request.POST.get("confirm"):
+            error = "Tick the box to confirm."
+        else:
+            name = user.get_full_name() or user.username
+            logout(request)
+            delete_account(user)
+            messages.success(request, f"The account for {name} has been deleted.")
+            return redirect("home")
+    return render(request, "leagues/account.html", {
+        "role": "organizer" if is_organizer(user) else "player",
+        "entries": Player.objects.filter(user=user).select_related("division__competition"),
+        "handed": handed, "deleted": deleted, "error": error,
+    })
 
 
 def account_home(request):

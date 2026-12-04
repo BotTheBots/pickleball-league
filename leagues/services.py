@@ -212,3 +212,33 @@ def join_roster(user, division, gender=""):
             existing.save(update_fields=["user"])
             return existing, False
         return Player.objects.create(division=division, name=name, gender=gender, user=user), True
+
+
+def account_deletion_plan(user):
+    """What deleting this account would do to the competitions it owns.
+
+    Returns (handed_over, deleted): lists of (competition, new_owner or None). A competition
+    with a co-admin is handed to its longest-standing co-admin; one without is deleted.
+    """
+    from .models import Competition
+
+    handed, deleted = [], []
+    for comp in Competition.objects.filter(owner=user).prefetch_related("co_admins"):
+        heir = comp.co_admins.exclude(pk=user.pk).order_by("pk").first()
+        (handed if heir else deleted).append((comp, heir))
+    return handed, deleted
+
+
+@transaction.atomic
+def delete_account(user):
+    """Delete an account. Roster entries stay (unlinked) so past results and standings are intact."""
+    handed, deleted = account_deletion_plan(user)
+    for comp, heir in handed:
+        comp.owner = heir
+        comp.save(update_fields=["owner"])
+        comp.co_admins.remove(heir)
+    for comp, _ in deleted:
+        comp.delete()
+    Player.objects.filter(user=user).update(user=None)
+    user.delete()
+    return handed, deleted

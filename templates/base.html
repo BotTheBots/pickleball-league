@@ -17,10 +17,10 @@
         {% if user|is_player %}
           <a href="{% url 'player_dashboard' %}">Home</a>
           <a href="{% url 'player_stats' %}">My stats</a>
-          <span class="nav-name">{{ user|display_name }}</span>
         {% else %}
-          <a href="{% url 'dashboard' %}">{{ user|display_name }}</a>
+          <a href="{% url 'dashboard' %}">Dashboard</a>
         {% endif %}
+        <a href="{% url 'account' %}" title="Account settings">{{ user|display_name }}</a>
         <form class="inline" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>
       {% else %}
         <a href="{% url 'login' %}">Log in</a>
