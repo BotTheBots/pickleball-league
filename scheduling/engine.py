@@ -319,10 +319,30 @@ def save_plan(competition, plan):
     return len(rows)
 
 
+def division_courts(division):
+    """The courts this division normally plays on, most used first.
+
+    Taken from its round-robin games so bracket / playoff games stay in the same area. Falls
+    back to the block the scheduler would give it if it hasn't played anywhere yet.
+    """
+    used = Counter(Game.objects.filter(division=division, stage=Game.ROUND_ROBIN)
+                   .values_list("court", flat=True))
+    if used:
+        return [c for c, _ in used.most_common()]
+    competition = division.competition
+    divisions = list(competition.divisions.all())
+    return preferred_courts(divisions, effective_caps(competition), competition.num_courts).get(division.pk, [])
+
+
 def place_game(session, division, cap, min_slot=0, **game_fields):
-    """Put one extra game (e.g. a bracket match) in the earliest free slot and court."""
+    """Put one extra game (e.g. a bracket match) in the earliest slot with a free court.
+
+    The division's own courts are used first (the same courts as its round robin); another
+    free court is borrowed only when all of its own courts are busy in that slot.
+    """
     competition = session.competition
     players = {game_fields.get(k) for k in ("a1_id", "a2_id", "b1_id", "b2_id")} - {None}
+    own = division_courts(division)
     existing = list(session.games.all())
     slot = min_slot
     while slot < MAX_SLOTS:
@@ -334,7 +354,8 @@ def place_game(session, division, cap, min_slot=0, **game_fields):
         div_used = sum(1 for g in in_slot if g.division_id == division.pk)
         free = [c for c in range(1, competition.num_courts + 1) if c not in courts_taken]
         if free and div_used < cap and not (players & busy):
+            court = next((c for c in own if c in free), free[0])
             return Game.objects.create(division=division, session=session, slot=slot,
-                                       court=free[0], **game_fields)
+                                       court=court, **game_fields)
         slot += 1
     raise RuntimeError("No free court found")

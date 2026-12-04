@@ -53,3 +53,25 @@ class BracketTests(TestCase):
         admin_set_score(final.game, [[11, 2], [11, 3]], self.admin)
         final.refresh_from_db()
         self.assertEqual(final.winner_id, final.team_a_id)
+
+
+class BracketCourtTests(TestCase):
+    def test_bracket_games_stay_on_the_divisions_own_courts(self):
+        admin = User.objects.create_user("org2")
+        comp = Competition.objects.create(name="Courts", kind="tournament", owner=admin,
+                                          start_date=timezone.localdate(), weeks=1, advance_count=4)
+        for kind, g in (("mens", "M"), ("womens", "F")):
+            d = Division.objects.create(competition=comp, level="advanced", kind=kind, games_per_session=3)
+            for i in range(12):
+                Player.objects.create(division=d, name=f"{kind}{i}", gender=g)
+            generate_teams(d, seed=1)
+        save_plan(comp, build_plan(comp, seed=1))
+        for g in Game.objects.filter(session__competition=comp):
+            admin_set_score(g, [[11, 4], [11, 6]], admin)
+        for d in comp.divisions.all():
+            generate_bracket(d)
+        for d in comp.divisions.all():
+            rr = set(Game.objects.filter(division=d, stage="rr").values_list("court", flat=True))
+            bracket = set(Game.objects.filter(division=d, stage="bracket").values_list("court", flat=True))
+            self.assertTrue(bracket, f"{d} has bracket games")
+            self.assertLessEqual(bracket, rr, f"{d}: bracket courts {bracket} outside its courts {rr}")
