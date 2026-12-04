@@ -148,6 +148,13 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'  # filled by `collectstatic` when deploying
 STATIC_ROOT.mkdir(exist_ok=True)
 WHITENOISE_USE_FINDERS = True  # serve static files even with DEBUG off
+# On Render, files get a version stamp in their name (app.3f9c2b.css), so phones never keep an
+# old stylesheet after a deploy. Locally the plain files are served straight from static/.
+if os.environ.get("RENDER"):
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'account_home'
