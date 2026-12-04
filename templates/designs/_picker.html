@@ -6,7 +6,7 @@
     {% for d in designs %}
       <button name="design" value="{{ d.key }}" class="dp-option dp-{{ d.key }}{% if d.key == design %} on{% endif %}" {% if d.key == design %}aria-current="true"{% endif %} title="{{ d.blurb }}">
         <span class="dp-swatch" aria-hidden="true"></span>
-        <span class="dp-text"><b>{{ d.key|upper }} · {{ d.name }}</b>{% if not compact %}<small>{{ d.blurb }}{% if d.key == "a" %} (default){% endif %}</small>{% endif %}</span>
+        <span class="dp-text"><b>{{ d.name }}</b>{% if not compact %}<small>{{ d.blurb }}{% if d.key == "a" %} (default){% endif %}</small>{% endif %}</span>
       </button>
     {% endfor %}
   </div>

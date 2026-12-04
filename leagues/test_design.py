@@ -37,3 +37,32 @@ class DesignPickerTests(TestCase):
                 self.assertContains(player.get(url), f'data-design="{key}"')
             for url in ("/dashboard/", "/account/settings/"):
                 self.assertContains(organizer.get(url), f'data-design="{key}"')
+
+
+class SavedDesignTests(TestCase):
+    def test_signed_in_choice_is_saved_and_comes_back_after_logging_in_again(self):
+        player, user = player_client("sam")
+        player.post("/design/", {"design": "c", "next": "/me/"})
+        from .models import DesignChoice
+        self.assertEqual(DesignChoice.objects.get(user=user).design, "c")
+        # A fresh browser (no cookie) gets the saved design as soon as they log in.
+        from django.test import Client
+        from .testutils import PASSWORD
+        fresh = Client()
+        self.assertContains(fresh.get("/"), 'data-design="a"')
+        fresh.login(username="sam", password=PASSWORD)
+        self.assertContains(fresh.get("/me/"), 'data-design="c"')
+        # The saved choice beats whatever this browser's cookie says.
+        fresh.cookies[COOKIE] = "b"
+        self.assertContains(fresh.get("/me/"), 'data-design="c"')
+
+    def test_guest_choice_is_not_saved_to_any_account(self):
+        from .models import DesignChoice
+        self.client.post("/design/", {"design": "b"})
+        self.assertFalse(DesignChoice.objects.exists())
+
+    def test_names_have_no_letters(self):
+        r = self.client.get("/")
+        for name in ("Pocket App", "Sports News", "Timeline"):
+            self.assertContains(r, name)
+        self.assertNotContains(r, "A · ")

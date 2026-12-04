@@ -1,8 +1,11 @@
-"""Site designs a visitor can switch between: A (Pocket app, the default), B (Broadcast), C (Timeline).
+"""Site designs a visitor can switch between: Pocket App (the default), Sports News and Timeline.
+Internally they keep the keys "a", "b" and "c" (template folders and stylesheets use them).
 
-The choice is a cookie, so it works for players, organizers and spectators alike, and needs no
-database change. Every page uses the same views; a design only swaps the navigation, the
-stylesheet and, for the front page and a player's home, the page layout.
+The choice is kept in a cookie, so it works for guests and spectators too. For a signed-in
+account it is also saved in the database (DesignChoice), and that saved choice wins, so the
+design someone last picked comes back whenever they log in, on any device. Every page uses the
+same views; a design only swaps the navigation, the stylesheet and, for the front page and a
+player's home, the page layout.
 """
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -11,15 +14,29 @@ from django.views.decorators.http import require_POST
 COOKIE = "rally_design"
 DEFAULT = "a"
 DESIGNS = {
-    "a": {"name": "Pocket app", "blurb": "Tab bar at the bottom, big next-match card.", "theme_color": "#0f5b3a"},
-    "b": {"name": "Broadcast", "blurb": "Dark TV-sports look with a live score ticker.", "theme_color": "#0d0f12"},
+    "a": {"name": "Pocket App", "blurb": "Tab bar at the bottom, big next-match card.", "theme_color": "#0f5b3a"},
+    "b": {"name": "Sports News", "blurb": "Dark TV-sports look with a live score ticker.", "theme_color": "#0d0f12"},
     "c": {"name": "Timeline", "blurb": "Your season as a feed, with a podium for standings.", "theme_color": "#ffffff"},
 }
 
 
+def _saved(request):
+    """The design saved on the signed-in account, or None. Looked up once per request."""
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return None
+    if not hasattr(request, "_rally_saved_design"):
+        from .models import DesignChoice
+        request._rally_saved_design = (DesignChoice.objects.filter(user=user)
+                                       .values_list("design", flat=True).first())
+    return request._rally_saved_design
+
+
 def current(request):
-    value = request.COOKIES.get(COOKIE, "")
-    return value if value in DESIGNS else DEFAULT
+    for value in (_saved(request), request.COOKIES.get(COOKIE, "")):
+        if value in DESIGNS:
+            return value
+    return DEFAULT
 
 
 def context(request):
@@ -63,6 +80,9 @@ def choose(request):
         nxt = "/"
     response = redirect(nxt)
     if key in DESIGNS:
+        if request.user.is_authenticated:
+            from .models import DesignChoice
+            DesignChoice.objects.update_or_create(user=request.user, defaults={"design": key})
         response.set_cookie(COOKIE, key, max_age=60 * 60 * 24 * 365, samesite="Lax",
                             secure=request.is_secure(), httponly=True)
     return response
