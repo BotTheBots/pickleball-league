@@ -7,6 +7,11 @@
   {% for label, done in steps %}<li class="{% if done %}done{% endif %}">{{ label }}</li>{% endfor %}
 </ol>
 
+{% if waiting %}
+  <div class="callout" style="margin-bottom:1rem">⏳ <b>Waiting for a team:</b>
+    {% for d, ps in waiting %}<a href="{% url 'division_detail' d.pk %}">{{ d }}</a>: {% for p in ps %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %} · {% endif %}{% endfor %}.
+    Pair them or use them as a substitute, then rebuild the unplayed weeks.</div>
+{% endif %}
 {% if season_offer %}
   <div class="callout good" style="margin-bottom:1rem">🏆 The regular season is done. <a href="{% url 'playoffs_setup' competition.pk %}"><b>Hold playoffs</b></a>, or keep the final standings as the result.</div>
 {% endif %}
@@ -65,9 +70,23 @@
 
   <div class="stack">
     <div class="card">
+      <h3>Sign-ups</h3>
+      {% if competition.signups_open %}
+        <p><span class="badge status-final">Open</span> · {{ joined_count }} player{{ joined_count|pluralize }} joined with the code.</p>
+        <p class="muted" style="font-size:.85rem">When everyone is in, close sign-ups: random teams are made in every division, then you check the schedule.</p>
+        <form method="post" action="{% url 'signups_close' competition.pk %}" data-confirm="Close sign-ups and make random teams in every division that hasn't started playing?">{% csrf_token %}
+          <button class="btn primary block">Close sign-ups &amp; build</button></form>
+      {% else %}
+        <p><span class="badge">Closed</span> · the join code isn't accepting new players.</p>
+        <form method="post" action="{% url 'signups_open' competition.pk %}">{% csrf_token %}
+          <button class="btn block">Reopen sign-ups</button></form>
+      {% endif %}
+    </div>
+    <div class="card">
       <h3>Schedule</h3>
       {% if n_games %}<p><b>{{ n_games }}</b> games scheduled.</p>{% else %}<p class="muted">Not generated yet.</p>{% endif %}
-      <a class="btn primary block" href="{% url 'plan' competition.pk %}">{% if n_games %}Preview &amp; regenerate{% else %}Preview &amp; generate schedule{% endif %}</a>
+      <a class="btn {% if not competition.signups_open %}primary {% endif %}block" href="{% url 'plan' competition.pk %}">{% if n_games %}Rebuild unplayed weeks{% else %}Preview &amp; generate schedule{% endif %}</a>
+      {% if n_games %}<p class="muted" style="font-size:.8rem;margin:.4rem 0 0">Weeks with results are never changed.</p>{% endif %}
       {% if competition.has_bracket %}<a class="btn block" style="margin-top:.5rem" href="{% url 'bracket' competition.pk %}">{{ competition.bracket_label }}</a>
       {% else %}<a class="btn block" style="margin-top:.5rem" href="{% url 'playoffs_setup' competition.pk %}">Add playoffs (optional)</a>{% endif %}
     </div>

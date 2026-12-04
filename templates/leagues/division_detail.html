@@ -20,7 +20,26 @@
       {% if division.kind == 'mixed' %}<p class="muted" style="font-size:.88rem">Each team gets one man and one woman.</p>{% endif %}
       {% for t in teams %}
         <a class="team-chip" href="{% url 'team_edit' division.pk t.pk %}"><b>{{ t.name }}</b> <span class="muted">· {{ t.member_names|default:"empty" }}</span>{% if t.players.all|length < 2 %} <span class="badge status-pending">Needs a sub</span>{% endif %} ✎</a>
-      {% empty %}<p class="muted">No teams yet. Add players, then generate teams. Teams stay the same for the whole season.</p>{% endfor %}
+      {% empty %}<p class="muted">No teams yet. Players join with the code; when everyone is in, close sign-ups (Manage page) or generate teams here. Teams stay the same for the whole season.</p>{% endfor %}
+
+      {% if waiting %}
+        <div class="callout" style="margin-top:1rem">⏳ <b>Waiting for a team:</b> {% for p in waiting %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        <form method="post" action="{% url 'team_make' division.pk %}" class="form" style="margin-top:.75rem;display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">{% csrf_token %}
+          <div style="flex:1;min-width:140px;margin:0"><label>Make a team</label><select name="player_1">{% for p in waiting %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
+          <div style="flex:1;min-width:140px;margin:0"><label>&nbsp;</label><select name="player_2">{% for p in waiting %}<option value="{{ p.pk }}"{% if forloop.counter == 2 %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+          <button class="btn primary">Make team</button>
+        </form>
+        <p class="muted" style="font-size:.82rem;margin:.3rem 0 0">Or use a waiting player as a substitute: click a team marked "Needs a sub", or swap them in below.</p>
+      {% endif %}
+
+      {% if teams %}
+        <form method="post" action="{% url 'team_swap' division.pk %}" class="form" style="margin-top:1rem;display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap" data-confirm="Swap these two players? Upcoming games update; played results keep the original teams.">{% csrf_token %}
+          <div style="flex:1;min-width:140px;margin:0"><label>Swap two players</label><select name="player_1">{% for p in active_players %}<option value="{{ p.pk }}">{{ p.name }} ({{ p.team.name|default:"waiting" }})</option>{% endfor %}</select></div>
+          <div style="flex:1;min-width:140px;margin:0"><label>&nbsp;</label><select name="player_2">{% for p in active_players %}<option value="{{ p.pk }}"{% if forloop.counter == 2 %} selected{% endif %}>{{ p.name }} ({{ p.team.name|default:"waiting" }})</option>{% endfor %}</select></div>
+          <button class="btn">Swap</button>
+        </form>
+        <p class="muted" style="font-size:.82rem;margin:.3rem 0 0">Use this to fix a lopsided matchup. Both teams stay full.</p>
+      {% endif %}
     </div>
     {% endif %}
 

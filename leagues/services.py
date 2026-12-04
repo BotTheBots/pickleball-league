@@ -200,6 +200,8 @@ def join_roster(user, division, gender=""):
     if problem:
         raise JoinError(f"You can't join: {problem}.")
 
+    if not division.competition.signups_open:
+        raise JoinError("Sign-ups for this league are closed. Ask the organizer if you'd like to join.")
     with transaction.atomic():
         mine = division.players.filter(user=user).first()
         if mine and mine.withdrawn:
@@ -296,3 +298,84 @@ def remove_player(player):
 def reinstate_player(player):
     player.withdrawn = False
     player.save(update_fields=["withdrawn"])
+
+
+class TeamError(Exception):
+    pass
+
+
+def waiting_players(division):
+    """Active players with no team in a division that already has teams (joined late)."""
+    if division.is_scramble or not division.teams.exists():
+        return []
+    return list(division.players.filter(team__isnull=True, withdrawn=False))
+
+
+def _check_pair(division, p1, p2):
+    if p1.pk == p2.pk:
+        raise TeamError("Pick two different players.")
+    if division.kind == Division.MIXED and p1.gender == p2.gender:
+        raise TeamError("Mixed teams need one man and one woman.")
+
+
+def _was_auto_named(team, members):
+    if len(members) != 2:
+        return False
+    a, b = members
+    return team.name in (_team_name(a, b), _team_name(b, a))
+
+
+@transaction.atomic
+def make_team(division, p1, p2):
+    """Pair two players who don't have a team yet (e.g. late joiners) into a new team."""
+    for p in (p1, p2):
+        if p.division_id != division.pk or p.withdrawn or p.team_id:
+            raise TeamError(f"{p.name} isn't available (already on a team or withdrawn).")
+    _check_pair(division, p1, p2)
+    team = Team.objects.create(division=division, name=_team_name(p1, p2))
+    Player.objects.filter(pk__in=[p1.pk, p2.pk]).update(team=team)
+    return team
+
+
+@transaction.atomic
+def swap_players(division, p1, p2):
+    """Swap two players between their teams (either may be on the waiting list).
+
+    Both teams stay full. Games not played yet are updated straight away; played games keep
+    the original players, so results and history don't change.
+    """
+    from scheduling.models import Game
+
+    p1.refresh_from_db()
+    p2.refresh_from_db()
+    for p in (p1, p2):
+        if p.division_id != division.pk or p.withdrawn:
+            raise TeamError(f"{p.name} can't be moved (not active in this division).")
+    if not p1.team_id and not p2.team_id:
+        raise TeamError("Neither player is on a team yet. Use \"Make a team\" to pair them.")
+    if p1.team_id == p2.team_id:
+        raise TeamError("Those two are already on the same team.")
+    t1, t2 = p1.team, p2.team
+    before = {t.pk: (t, list(t.players.order_by("pk"))) for t in (t1, t2) if t}
+    # Check mixed teams still have one man and one woman after the swap.
+    for team, leaving, joining in ((t1, p1, p2), (t2, p2, p1)):
+        if team and division.kind == Division.MIXED:
+            mate = next((m for m in before[team.pk][1] if m.pk != leaving.pk), None)
+            if mate and mate.gender == joining.gender:
+                raise TeamError("Mixed teams need one man and one woman.")
+    p1.team, p2.team = t2, t1
+    p1.save(update_fields=["team"])
+    p2.save(update_fields=["team"])
+    swap = {p1.pk: p2.pk, p2.pk: p1.pk}
+    for g in Game.objects.filter(division=division, status=Game.SCHEDULED):
+        changed = False
+        for slot in ("a1_id", "a2_id", "b1_id", "b2_id"):
+            pid = getattr(g, slot)
+            if pid in swap:
+                setattr(g, slot, swap[pid])
+                changed = True
+        if changed:
+            g.save()
+    for team, members in before.values():
+        if _was_auto_named(team, members):
+            auto_team_name(team)

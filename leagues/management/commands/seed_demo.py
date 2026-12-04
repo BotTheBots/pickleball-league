@@ -56,6 +56,8 @@ def add_demo_player(organizer, rng, today=None):
     d.games_per_session = 2
     d.save()
     generate_teams(d, seed=3)
+    past.signups_open = False
+    past.save()
     save_plan(past, build_plan(past, seed=3))
     for g in Game.objects.filter(session__competition=past):
         admin_set_score(g, random_game(rng, g.rounds_count), organizer)
@@ -102,6 +104,11 @@ class Command(BaseCommand):
         import_roster(league, "\n".join(lines))
         for d in league.divisions.all():
             generate_teams(d, seed=1)
+            if d.is_scramble:
+                d.match_minutes = 15   # single scramble games are shorter than best-of-3 matches
+                d.save()
+        league.signups_open = False
+        league.save()
         save_plan(league, build_plan(league, seed=42))
         # Week 1 already played
         for g in Game.objects.filter(session__competition=league, session__number=1):
@@ -118,6 +125,8 @@ class Command(BaseCommand):
             d.games_per_session = 3
             d.save()
             generate_teams(d, seed=2)
+        tourney.signups_open = False
+        tourney.save()
         save_plan(tourney, build_plan(tourney, seed=5))
         for g in Game.objects.filter(session__competition=tourney):
             admin_set_score(g, random_game(rng, g.rounds_count), user)

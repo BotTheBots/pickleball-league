@@ -25,7 +25,7 @@ from scoring.standings import division_standings
 from . import access, security
 from .forms import CompetitionForm, CourtCapsForm, PlayerForm, RosterForm, SignupForm, TeamForm
 from .models import Competition, Division, Player, is_organizer, is_player
-from .services import (JoinError, account_deletion_plan, delete_account, reinstate_player, remove_player, generate_teams, import_roster, join_roster, suggest_court_split,
+from .services import (JoinError, TeamError, make_team, swap_players, waiting_players, account_deletion_plan, delete_account, reinstate_player, remove_player, generate_teams, import_roster, join_roster, suggest_court_split,
                        validate_player_for_division)
 
 
@@ -67,6 +67,7 @@ def join(request, code):
         return render(request, "leagues/join_confirm.html", {
             **context, "name": request.user.get_full_name() or request.user.username,
             "need_gender": need_gender, "problem": problem,
+            "closed": not division.competition.signups_open,
         })
     comp = Competition.objects.filter(spectator_code=code).first()
     if comp:
@@ -137,7 +138,7 @@ def player_home(request, players):
             upcoming.append(g)
         if scoring.player_can_submit(g, me) or scoring.player_can_respond(g, me):
             attention.append(g)
-    upcoming.sort(key=lambda g: (g.session.date, g.slot))
+    upcoming.sort(key=lambda g: (g.session.date, g.start_minute))
     for p in players:
         p.next_game = next((g for g in upcoming if g.me.pk == p.pk), None)
     return render(request, "leagues/player_home.html", {
@@ -317,6 +318,8 @@ def competition_detail(request, pk):
         "competition": comp, "divisions": divisions, "grid": grid, "n_games": n_games,
         "attention": attention, "steps": steps,
         "season_offer": not comp.has_bracket and not comp.playoffs_declined and comp.season_complete(),
+        "waiting": [(d, waiting_players(d)) for d in comp.divisions.all() if waiting_players(d)],
+        "joined_count": Player.objects.filter(division__competition=comp, user__isnull=False).count(),
     })
 
 
@@ -388,11 +391,12 @@ def courts(request, pk):
         for d in divisions:
             d.court_cap = form.cleaned_data[f"cap_{d.pk}"]
             d.games_per_session = form.cleaned_data.get(f"games_{d.pk}", d.games_per_session)
-            d.save(update_fields=["court_cap", "games_per_session"])
+            d.match_minutes = form.cleaned_data.get(f"minutes_{d.pk}") or 0
+            d.save(update_fields=["court_cap", "games_per_session", "match_minutes"])
         messages.success(request, "Court settings saved.")
         return redirect("plan", pk=comp.pk)
     rows = [(d, form[f"cap_{d.pk}"], None if d.is_scramble else form[f"games_{d.pk}"],
-             suggested.get(d.pk, 0)) for d in divisions]
+             suggested.get(d.pk, 0), form[f"minutes_{d.pk}"]) for d in divisions]
     return render(request, "leagues/courts.html", {"competition": comp, "form": form, "rows": rows,
                                                    "suggested_total": sum(suggested.values())})
 
@@ -418,6 +422,8 @@ def division_detail(request, pk):
         "division": division, "competition": comp, "form": form, "players": players,
         "teams": division.teams.prefetch_related("players"), "sessions": sessions,
         "has_scores": division.games.filter(status=Game.FINAL).exists(),
+        "waiting": waiting_players(division),
+        "active_players": division.players.filter(withdrawn=False).select_related("team"),
     })
 
 
@@ -434,6 +440,69 @@ def player_delete(request, pk, player_id):
         messages.info(request, f"{player.name} has played, so they're marked withdrawn: past results stay, "
                                "upcoming games no longer include them."
                       + ("" if division.is_scramble else " Their team needs a substitute: click the team to add one."))
+    return redirect("division_detail", pk=division.pk)
+
+
+@login_required
+@require_POST
+def signups_close(request, pk):
+    """Everyone is in: stop new sign-ups, make random teams, then preview the schedule."""
+    comp = access.admin_competition(request, pk)
+    comp.signups_open = False
+    comp.save(update_fields=["signups_open"])
+    made = []
+    for d in comp.divisions.exclude(kind=Division.SCRAMBLE):
+        if d.games.exclude(status=Game.SCHEDULED).exists():
+            continue  # already playing: keep its teams; late joiners wait for the organizer
+        leftover = generate_teams(d)
+        made.append(f"{d} ({d.teams.count()} teams" + (f", unpaired: {', '.join(p.name for p in leftover)}"
+                                                         if leftover else "") + ")")
+    messages.success(request, "Sign-ups closed." + (f" Random teams made: {'; '.join(made)}." if made else "")
+                     + " Check the schedule preview, then save it.")
+    return redirect("plan", pk=comp.pk)
+
+
+@login_required
+@require_POST
+def signups_open(request, pk):
+    comp = access.admin_competition(request, pk)
+    comp.signups_open = True
+    comp.save(update_fields=["signups_open"])
+    messages.info(request, "Sign-ups are open again. Anyone who joins now waits for you to put them on a team.")
+    return redirect(comp)
+
+
+@login_required
+@require_POST
+def team_make(request, pk):
+    division = access.admin_division(request, pk)
+    ids = [request.POST.get("player_1", ""), request.POST.get("player_2", "")]
+    players = list(division.players.filter(pk__in=[int(i) for i in ids if i.isdigit()]))
+    try:
+        if len(players) != 2:
+            raise TeamError("Pick two players.")
+        team = make_team(division, *players)
+        messages.success(request, f"New team {team.name}. Rebuild the unplayed weeks to give them games.")
+    except TeamError as e:
+        messages.error(request, str(e))
+    return redirect("division_detail", pk=division.pk)
+
+
+@login_required
+@require_POST
+def team_swap(request, pk):
+    division = access.admin_division(request, pk)
+    ids = [request.POST.get("player_1", ""), request.POST.get("player_2", "")]
+    by_id = {p.pk: p for p in division.players.filter(pk__in=[int(i) for i in ids if i.isdigit()])}
+    try:
+        if len(by_id) != 2:
+            raise TeamError("Pick two different players.")
+        p1, p2 = (by_id[int(i)] for i in ids)
+        swap_players(division, p1, p2)
+        messages.success(request, f"Swapped {p1.name} and {p2.name}. Upcoming games are updated; played "
+                                  "results still show the original teams.")
+    except TeamError as e:
+        messages.error(request, str(e))
     return redirect("division_detail", pk=division.pk)
 
 

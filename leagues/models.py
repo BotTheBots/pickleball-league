@@ -56,6 +56,8 @@ class Competition(models.Model):
         help_text="Decides when game day starts and ends for player score entry.")
     notes = models.TextField(blank=True, help_text="Rules or info shown to players and spectators.")
 
+    signups_open = models.BooleanField(
+        default=True, help_text="Players can join with the code. Closing sign-ups builds the teams.")
     allow_player_scores = models.BooleanField(
         default=False,
         help_text="Let players enter scores on game day (an opponent must confirm).")
@@ -189,6 +191,8 @@ class Division(models.Model):
         default=0, help_text="Max courts this division may use at once (0 = let the app decide).")
     games_per_session = models.PositiveSmallIntegerField(
         default=3, help_text="Matches each team plays per session (scramble: automatic).")
+    match_minutes = models.PositiveSmallIntegerField(
+        default=0, help_text="Minutes a match takes in this division (0 = the competition's setting).")
 
     class Meta:
         unique_together = [("competition", "level", "kind")]
@@ -201,6 +205,11 @@ class Division(models.Model):
         if not self.join_code:
             self.join_code = generate_code()
         super().save(*args, **kwargs)
+
+    @property
+    def minutes(self):
+        """How long one match in this division is booked for."""
+        return self.match_minutes or self.competition.game_minutes
 
     @property
     def is_scramble(self):
@@ -260,6 +269,13 @@ class Player(models.Model):
     @property
     def claimed(self):
         return self.user_id is not None
+
+    @property
+    def person_key(self):
+        """Identifies the real person behind this roster entry across divisions: their account,
+        or (if an organizer typed them in) their name. Used so one person is never booked on
+        two courts at the same time."""
+        return ("user", self.user_id) if self.user_id else ("name", " ".join(self.name.lower().split()))
 
 
 class Profile(models.Model):

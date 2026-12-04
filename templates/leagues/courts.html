@@ -5,19 +5,21 @@
 <div class="grid side">
   <div class="card">
     <h2>Court split &amp; matches per week</h2>
+    <p class="muted"><b>Minutes / match</b> is how long one match takes in that division, e.g. 30 for best-of-3 team matches and 15 for single scramble games. Leave it empty to use the competition's setting. Someone in two divisions is never booked for overlapping matches.</p>
     <p class="muted"><b>Matches / week</b> is how many best-of-3 matches each team plays per night. Scramble is automatic: every player partners with every other player once, one game each.</p>
     <p class="muted">The <b>court cap</b> is the most courts a division can use at the same time. A division with more teams than courts plays in waves, so everyone still plays. Leave it at 0 to use the suggestion.</p>
     <form method="post" class="form">{% csrf_token %}
       <div class="table-wrap"><table>
-        <tr><th>Division</th><th class="num">Suggested</th><th>Court cap</th><th>Matches / week</th></tr>
-        {% for d, cap, games, sug in rows %}
+        <tr><th>Division</th><th class="num">Suggested</th><th>Court cap</th><th>Matches / week</th><th>Minutes / match</th></tr>
+        {% for d, cap, games, sug, minutes in rows %}
           <tr>
             <td><span class="dot bg-{{ d.kind }}"></span> {{ d }}</td>
             <td class="num">{{ sug }}</td>
             <td style="width:110px">{{ cap }}{{ cap.errors }}</td>
             <td style="width:110px">{% if games %}{{ games }}{{ games.errors }}{% else %}<span class="muted" style="font-size:.85rem">Auto: {{ d.players.count|add:"-1" }} (partner everyone once)</span>{% endif %}</td>
+            <td style="width:120px">{{ minutes }}{{ minutes.errors }}<span class="helptext" style="font-size:.72rem;color:var(--muted)">empty = {{ competition.game_minutes }}</span></td>
           </tr>
-        {% empty %}<tr><td colspan="4" class="muted">Add divisions first.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="5" class="muted">Add divisions first.</td></tr>{% endfor %}
       </table></div>
       <div style="display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap">
         <button class="btn primary">Save &amp; preview schedule</button>

@@ -7,7 +7,9 @@
   <p class="muted">{% if competition.location %}{{ competition.location }} · {% endif %}{{ competition.start_date|date:"M j" }}{% if competition.weeks > 1 %} · {{ competition.weeks }} weeks{% endif %}</p>
   <p class="muted">{{ division.rules }}</p>
 
-  {% if problem %}
+  {% if closed %}
+    <div class="callout" style="margin-top:1rem">Sign-ups for this league are closed. Ask the organizer if you'd like to join.</div>
+  {% elif problem %}
     <div class="callout bad" style="margin-top:1rem">You can't join this division: {{ problem }}. Check the code with your organizer.</div>
   {% else %}
     <form method="post" action="{% url 'join_confirm' code %}" class="form" style="margin-top:1rem">{% csrf_token %}

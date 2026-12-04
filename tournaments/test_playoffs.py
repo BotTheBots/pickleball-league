@@ -94,10 +94,10 @@ class PlayoffTests(TestCase):
         self.finish_season()
         generate_bracket(self.div)
         last_week = self.comp.sessions.get(number=2)
-        rr_last = Game.objects.filter(session=last_week, stage=Game.ROUND_ROBIN).order_by("-slot")[0].slot
+        rr_end = max(g.end_minute for g in Game.objects.filter(session=last_week, stage=Game.ROUND_ROBIN))
         for m in BracketMatch.objects.filter(division=self.div, round_no=1, is_bye=False):
             self.assertEqual(m.game.session, last_week)
-            self.assertGreater(m.game.slot, rr_last)
+            self.assertGreaterEqual(m.game.start_minute, rr_end)
 
     def test_turning_playoffs_off_removes_them(self):
         self.comp.playoffs, self.comp.playoff_night = True, True

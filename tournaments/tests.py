@@ -42,13 +42,13 @@ class BracketTests(TestCase):
 
         semi = next(m for m in r1 if not m.is_bye)
         self.assertEqual(semi.game.rounds_count, 3)
-        rr_last = Game.objects.filter(stage="rr").order_by("-slot").first().slot
-        self.assertGreater(semi.game.slot, rr_last)
+        rr_end = max(g.end_minute for g in Game.objects.filter(stage="rr"))
+        self.assertGreaterEqual(semi.game.start_minute, rr_end)
         admin_set_score(semi.game, [[11, 5], [7, 11], [11, 9]], self.admin)  # side A wins 2-1
         final.refresh_from_db()
         self.assertEqual(final.team_b_id, semi.team_a_id)
         self.assertIsNotNone(final.game)
-        self.assertGreater(final.game.slot, semi.game.slot)
+        self.assertGreaterEqual(final.game.start_minute, semi.game.end_minute)
 
         admin_set_score(final.game, [[11, 2], [11, 3]], self.admin)
         final.refresh_from_db()

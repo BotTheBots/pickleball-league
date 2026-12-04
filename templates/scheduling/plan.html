@@ -13,6 +13,12 @@
 
 {% for w in plan.warnings %}<div class="callout" style="margin-bottom:.5rem">⚠ {{ w }}</div>{% endfor %}
 
+{% if plan.kept %}
+  <div class="callout good" style="margin-bottom:.5rem">🔒 Kept as they are (they have results): {% for s in plan.kept %}{{ s.short_label }}{% if not forloop.last %}, {% endif %}{% endfor %}. Only the weeks below are rebuilt.</div>
+{% endif %}
+{% if not plan.sessions %}
+  <div class="callout" style="margin-bottom:1rem">Every week already has results, so there's nothing left to schedule.</div>
+{% endif %}
 {% if plan.total_games %}
   {% if plan.all_fit %}
     <div class="callout good" style="margin-bottom:1rem">✓ Everything fits: {{ plan.total_games }} games over {{ plan.sessions|length }} week{{ plan.sessions|length|pluralize }}, ending by {{ competition.end_time|time:"g:i A" }} each night.</div>
@@ -25,12 +31,12 @@
   <div class="stack">
     <div class="card flush">
       <div class="table-wrap"><table>
-        <tr><th>Week</th><th class="num">Games</th><th class="num">Time slots</th><th>Finishes</th><th>Sitting out</th></tr>
+        <tr><th>Week</th><th class="num">Games</th><th class="num">Length</th><th>Finishes</th><th>Sitting out</th></tr>
         {% for sp in plan.sessions %}
           <tr>
             <td><b>{{ sp.session }}</b></td>
             <td class="num">{{ sp.games|length }}</td>
-            <td class="num">{{ sp.slots_used }}</td>
+            <td class="num">{{ sp.length }}</td>
             <td>{% if sp.fits %}<span class="badge status-final">{{ sp.finish|time:"g:i A" }}</span>{% else %}<span class="badge status-disputed">{{ sp.finish|time:"g:i A" }}</span>{% endif %}</td>
             <td style="font-size:.85rem">{% for d, who in sp.sitting_named %}<span class="dot bg-{{ d.kind }}"></span> {{ who|join:", " }}<br>{% empty %}<span class="muted">—</span>{% endfor %}</td>
           </tr>
@@ -58,10 +64,7 @@
       <h3>Save it</h3>
       <form method="post">{% csrf_token %}
         <input type="hidden" name="seed" value="{{ plan.seed }}">
-        {% if has_schedule %}
-          <p class="muted" style="font-size:.88rem">This replaces the current round-robin schedule.</p>
-          <label style="display:flex;gap:.5rem;font-size:.88rem;margin-bottom:.6rem"><input type="checkbox" name="confirm_overwrite" value="1"> I understand that scores already entered will be deleted</label>
-        {% endif %}
+        <p class="muted" style="font-size:.88rem">Replaces the schedule for the weeks shown here only. Weeks with results are never changed.</p>
         <button class="btn primary block" {% if not plan.total_games %}disabled{% endif %}>Use this schedule</button>
       </form>
     </div>

@@ -7,25 +7,23 @@
 </div>
 <div class="legend">
   {% for k, label in kinds %}<span><i class="dot bg-{{ k }}"></i>{{ label }}</span>{% endfor %}
-  <span>Your games are outlined in yellow</span>
+  <span>Your games are outlined in yellow · taller boxes are longer matches</span>
 </div>
-{% if grid %}
+{% if cells %}
 <div class="table-wrap card" style="padding:.75rem">
   <div class="board" style="grid-template-columns: 70px repeat({{ courts|length }}, minmax(110px, 1fr))">
-    <div class="cell head" style="background:transparent"></div>
-    {% for c in courts %}<div class="cell head">Court {{ c }}</div>{% endfor %}
-    {% for time, cells in grid %}
-      <div class="cell time">{{ time|time:"g:i A" }}</div>
-      {% for g in cells %}
-        {% if g %}
-          <a class="cell kind-{{ g.division.kind }}{% if g.mine %} mine{% endif %}" href="{% url 'game_detail' g.pk %}">
-            <div class="dv">{{ g.division }}{% if g.stage == 'bracket' %} · Bracket{% endif %}</div>
-            <div>{{ g|side:"A" }}</div><div class="muted">vs {{ g|side:"B" }}</div>
-            {% if g.status == 'final' %}<b>{% if g.is_best_of_three %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.scores.0.0 }}–{{ g.scores.0.1 }}{% endif %}</b>{% endif %}
-          </a>
-        {% else %}<div class="cell empty"></div>{% endif %}
-      {% endfor %}
-    {% endfor %}
+    <div class="cell head" style="background:transparent;grid-row:1;grid-column:1"></div>
+    {% for c in courts %}<div class="cell head" style="grid-row:1;grid-column:{{ forloop.counter|add:1 }}">Court {{ c }}</div>{% endfor %}
+    {% for row, time in rows %}<div class="cell time" style="grid-row:{{ row }};grid-column:1">{{ time|time:"g:i A" }}</div>{% endfor %}
+    {% for row, col in empties %}<div class="cell empty" style="grid-row:{{ row }};grid-column:{{ col }}"></div>{% endfor %}
+    {% for c in cells %}{% with g=c.game %}
+      <a class="cell kind-{{ g.division.kind }}{% if g.mine %} mine{% endif %}" style="grid-row:{{ c.row }} / span {{ c.span }};grid-column:{{ c.col }}" href="{% url 'game_detail' g.pk %}">
+        <div class="dv">{{ g.division }}{% if g.stage == 'bracket' %} · {{ competition.bracket_label }}{% endif %}</div>
+        <div>{{ g|side:"A" }}</div><div class="muted">vs {{ g|side:"B" }}</div>
+        <div class="muted" style="font-size:.68rem">{{ g.start_time|time:"g:i" }}–{{ g.end_time|time:"g:i A" }}</div>
+        {% if g.status == 'final' %}<b>{% if g.is_best_of_three %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.scores.0.0 }}–{{ g.scores.0.1 }}{% endif %}</b>{% endif %}
+      </a>
+    {% endwith %}{% endfor %}
   </div>
 </div>
 {% else %}

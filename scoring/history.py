@@ -94,7 +94,7 @@ def _matches(entries):
                          division=g.division, stage=g.stage, partner=partner,
                          opponents=g.side_label(other) + (f" ({g.side_names(other)})" if g.team_a else ""),
                          my_scores=scores, won=g.winner_side == side))
-    out.sort(key=lambda m: (m.date, m.game.slot), reverse=True)
+    out.sort(key=lambda m: (m.date, m.game.start_minute), reverse=True)
     return out
 
 
@@ -121,7 +121,7 @@ def player_history(user, competition_id=None):
 
     # Progress: one point per day played, oldest first.
     by_day = OrderedDict()
-    for m in sorted(matches, key=lambda m: (m.date, m.game.slot)):
+    for m in sorted(matches, key=lambda m: (m.date, m.game.start_minute)):
         by_day.setdefault(m.date, []).append(m)
     progress, running = [], Totals()
     for day, day_matches in by_day.items():

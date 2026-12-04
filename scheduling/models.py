@@ -25,9 +25,10 @@ class Session(models.Model):
     def short_label(self):
         return "Playoffs" if self.is_playoff else f"Wk {self.number}"
 
-    def slot_time(self, slot):
+    def time_at(self, minute):
+        """Clock time `minute` minutes after the night starts."""
         start = datetime.datetime.combine(self.date, self.competition.start_time)
-        return (start + datetime.timedelta(minutes=slot * self.competition.game_minutes)).time()
+        return (start + datetime.timedelta(minutes=minute)).time()
 
 
 class Game(models.Model):
@@ -40,7 +41,10 @@ class Game(models.Model):
 
     division = models.ForeignKey(Division, on_delete=models.CASCADE, related_name="games")
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="games")
-    slot = models.PositiveSmallIntegerField(help_text="0 = first time slot of the night")
+    # When the match starts (minutes after the night's start time) and how long it is booked for.
+    # Divisions can have different match lengths, so these are real minutes, not slot numbers.
+    start_minute = models.PositiveIntegerField(default=0, help_text="Minutes after the night starts")
+    duration = models.PositiveSmallIntegerField(default=30, help_text="Minutes the court is booked")
     court = models.PositiveSmallIntegerField()
     stage = models.CharField(max_length=10, choices=STAGE_CHOICES, default=ROUND_ROBIN)
 
@@ -60,7 +64,7 @@ class Game(models.Model):
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=SCHEDULED)
 
     class Meta:
-        ordering = ["session__number", "slot", "court"]
+        ordering = ["session__number", "start_minute", "court"]
 
     def __str__(self):
         return f"{self.side_label('A')} vs {self.side_label('B')}"
@@ -88,8 +92,16 @@ class Game(models.Model):
         return None
 
     @property
+    def end_minute(self):
+        return self.start_minute + self.duration
+
+    @property
     def start_time(self):
-        return self.session.slot_time(self.slot)
+        return self.session.time_at(self.start_minute)
+
+    @property
+    def end_time(self):
+        return self.session.time_at(self.end_minute)
 
     def needs_sub(self, side=None):
         """A team game where a player withdrew and no substitute has been added yet."""

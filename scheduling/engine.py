@@ -8,17 +8,21 @@ Building a schedule happens in three steps:
    on players so that, each night, every player partners with every other player once.
 2. **Availability**: a team sits out a week if one of its players marked that week
    unavailable. A scramble player who is away simply isn't drawn that week.
-3. **Court packing**: each week the games of every division share the courts. Time slot by
-   time slot, divisions take turns claiming courts until they hit their court cap, the
-   courts run out, or every remaining game involves someone already playing in that slot.
-   Nobody plays twice in one slot and no court is double-booked. Games that don't fit wait
-   for the next slot, so every team still plays.
+3. **Court packing**: each week the games of every division share the courts. Each division
+   has its own match length (e.g. best-of-3 team matches 30 min, single scramble games 15),
+   so the engine works in real minutes. Stepping through the night, divisions take turns
+   claiming a free court until they hit their court cap. A game only starts when its court
+   and all four *people* are free for the whole match. People are matched across divisions
+   (by account, or by name), so someone who plays men's and scramble is never booked on two
+   courts at once. Games that don't fit wait, so every team still plays.
 
 `build_plan()` is a dry run that changes nothing, which is what the preview page uses.
-`save_plan()` writes the result to the database.
+`save_plan()` writes the result to the database. Once a season has started, only the weeks
+that haven't been played are rebuilt; weeks with any played match are never touched.
 """
 import datetime
 import itertools
+import math
 import random
 from collections import Counter
 from dataclasses import dataclass, field
@@ -29,7 +33,7 @@ from leagues.services import effective_caps
 
 from .models import Game, Session
 
-MAX_SLOTS = 200
+MAX_MINUTES = 24 * 60
 
 
 @dataclass
@@ -39,8 +43,10 @@ class PlannedGame:
     b: tuple
     team_a_id: int | None = None
     team_b_id: int | None = None
-    slot: int | None = None
+    start: int | None = None      # minutes after the night starts
+    duration: int = 30
     court: int | None = None
+    persons: frozenset = frozenset()   # people (across divisions), filled in by build_plan
 
     @property
     def player_ids(self):
@@ -51,7 +57,7 @@ class PlannedGame:
 class SessionPlan:
     session: Session
     games: list = field(default_factory=list)
-    slots_used: int = 0
+    minutes_used: int = 0
     finish: datetime.time | None = None
     fits: bool = True
     sitting_out: dict = field(default_factory=dict)  # division_id -> [names]
@@ -64,6 +70,7 @@ class Plan:
     warnings: list
     games_per_unit: dict  # division_id -> {team/player name: games in season}
     seed: int
+    kept: list = field(default_factory=list)   # sessions that already have results (not rebuilt)
 
     @property
     def all_fit(self):
@@ -92,7 +99,8 @@ def fixed_team_games(division, teams, sessions, unavailable):
         return out, sitting
     items = list(teams) + ([None] if len(teams) % 2 else [])
     per = division.games_per_session
-    for s_idx, session in enumerate(sessions):
+    for session in sessions:
+        s_idx = session.number - 1
         away = unavailable.get(session.pk, set())
         out_teams = {t.pk for t in teams if any(p.pk in away for p in t.members)}
         games = []
@@ -185,33 +193,58 @@ def preferred_courts(divisions, caps, num_courts):
     return prefs
 
 
-def pack_session(games_by_div, division_order, caps, prefs, num_courts):
-    """Assign slot and court to every game. Returns the number of slots used."""
+def _overlaps(intervals, start, end):
+    return any(s < end and start < e for s, e in intervals)
+
+
+def pack_session(games_by_div, division_order, caps, prefs, num_courts, durations, blocked=()):
+    """Give every game a start minute and a court. Returns the minute the last game ends.
+
+    `durations` is each division's match length. `blocked` are games already on the night
+    (e.g. bracket games) as (start, end, court, persons, division_id); nothing may overlap them.
+    """
+    court_busy = {c: [] for c in range(1, num_courts + 1)}
+    person_busy, div_busy = {}, {d: [] for d in division_order}
+    for b_start, b_end, b_court, b_persons, b_div in blocked:
+        court_busy.setdefault(b_court, []).append((b_start, b_end))
+        for p in b_persons:
+            person_busy.setdefault(p, []).append((b_start, b_end))
+        div_busy.setdefault(b_div, []).append((b_start, b_end))
+
     queues = {d: list(games_by_div.get(d, [])) for d in division_order}
-    slot = 0
-    while any(queues.values()) and slot < MAX_SLOTS:
-        busy, free = set(), set(range(1, num_courts + 1))
-        used = Counter()
-        # Rotate who picks first each slot so no division always waits.
-        order = division_order[slot % len(division_order):] + division_order[:slot % len(division_order)]
+    step = math.gcd(*[durations[d] for d in division_order]) if division_order else 30
+    t, finish, turn = 0, 0, 0
+    while any(queues.values()) and t < MAX_MINUTES:
+        # Rotate who picks first so no division always waits.
+        order = division_order[turn % len(division_order):] + division_order[:turn % len(division_order)]
+        turn += 1
         progress = True
-        while progress and free:
+        while progress:
             progress = False
             for d in order:
-                if not free or used[d] >= caps[d] or not queues[d]:
+                if not queues[d]:
+                    continue
+                end = t + durations[d]
+                running = sum(1 for s_, e_ in div_busy[d] if s_ < end and t < e_)
+                if running >= caps[d]:
+                    continue
+                free = [c for c, busy in court_busy.items() if not _overlaps(busy, t, end)]
+                if not free:
                     continue
                 for i, g in enumerate(queues[d]):
-                    if not (g.player_ids & busy):
+                    if all(not _overlaps(person_busy.get(p, ()), t, end) for p in g.persons):
                         court = next((c for c in prefs[d] if c in free), min(free))
-                        g.slot, g.court = slot, court
-                        free.discard(court)
-                        busy |= g.player_ids
-                        used[d] += 1
+                        g.start, g.duration, g.court = t, durations[d], court
+                        court_busy[court].append((t, end))
+                        div_busy[d].append((t, end))
+                        for p in g.persons:
+                            person_busy.setdefault(p, []).append((t, end))
+                        finish = max(finish, end)
                         queues[d].pop(i)
                         progress = True
                         break
-        slot += 1
-    return slot
+        t += step
+    return finish
 
 
 # ---------------------------------------------------------------- public API
@@ -221,16 +254,30 @@ class _TeamView:
         self.members = list(team.players.all())
 
 
+def first_open_week(competition):
+    """The first week number that has no played (scored) match, or None if all are played."""
+    played = (Game.objects.filter(session__competition=competition, session__is_playoff=False)
+              .exclude(status=Game.SCHEDULED).values_list("session__number", flat=True))
+    last = max(played, default=0)
+    weeks = list(competition.regular_sessions().values_list("number", flat=True))
+    return last + 1 if last + 1 in weeks else None
+
+
 def build_plan(competition, seed=None):
-    """Dry-run the whole season's schedule. Nothing is saved."""
+    """Dry-run the schedule for every week that hasn't been played yet. Nothing is saved."""
     if seed is None:
         seed = random.randint(1, 999_999)
     rng = random.Random(seed)
     competition.sync_sessions()
-    sessions = list(competition.regular_sessions())  # the playoff night is not round robin
+    all_sessions = list(competition.regular_sessions())  # the playoff night is not round robin
+    start_week = first_open_week(competition)
+    kept = [s for s in all_sessions if start_week is None or s.number < start_week]
+    sessions = [s for s in all_sessions if start_week is not None and s.number >= start_week]
     divisions = list(competition.divisions.prefetch_related("players", "teams__players"))
     caps = effective_caps(competition)
     prefs = preferred_courts(divisions, caps, competition.num_courts)
+    durations = {d.pk: d.minutes for d in divisions}
+    person = {p.pk: p.person_key for d in divisions for p in d.players.all()}
     warnings, games_per_unit = [], {}
 
     # Unavailability: session.pk -> set(player ids)
@@ -283,32 +330,43 @@ def build_plan(competition, seed=None):
     for s in sessions:
         sp = SessionPlan(session=s)
         by_div = {d: per_div_games[d].get(s.pk, []) for d in order}
+        for games in by_div.values():
+            for g in games:
+                g.persons = frozenset(person[pk] for pk in g.player_ids if pk in person)
+        # Games that stay on this night (bracket / playoff games) must not be overlapped.
+        blocked = [(g.start_minute, g.end_minute, g.court,
+                    {person[pk] for pk in (g.a1_id, g.a2_id, g.b1_id, g.b2_id) if pk in person},
+                    g.division_id)
+                   for g in s.games.exclude(stage=Game.ROUND_ROBIN)]
         if order:
-            sp.slots_used = pack_session(by_div, order, caps, prefs, competition.num_courts)
+            sp.minutes_used = pack_session(by_div, order, caps, prefs, competition.num_courts,
+                                           durations, blocked)
         for d in order:
             sp.games.extend(by_div[d])
             if per_div_sitting[d].get(s.pk):
                 sp.sitting_out[d] = per_div_sitting[d][s.pk]
-        sp.games.sort(key=lambda g: (g.slot, g.court))
+        sp.games.sort(key=lambda g: (g.start, g.court))
         start_dt = datetime.datetime.combine(datetime.date.today(), competition.start_time)
-        finish_dt = start_dt + datetime.timedelta(minutes=sp.slots_used * competition.game_minutes)
+        finish_dt = start_dt + datetime.timedelta(minutes=sp.minutes_used)
         sp.finish = finish_dt.time()
         sp.fits = finish_dt <= end_dt
         session_plans.append(sp)
 
-    return Plan(session_plans, caps, warnings, games_per_unit, seed)
+    return Plan(session_plans, caps, warnings, games_per_unit, seed, kept)
 
 
 @transaction.atomic
 def save_plan(competition, plan):
-    """Replace the round-robin schedule with the plan. Bracket games are kept."""
-    Game.objects.filter(session__competition=competition, stage=Game.ROUND_ROBIN).delete()
+    """Replace the round-robin games of the weeks in the plan. Played weeks and bracket games
+    are never touched (the plan only contains weeks with nothing played yet)."""
+    Game.objects.filter(session__in=[sp.session for sp in plan.sessions], stage=Game.ROUND_ROBIN).delete()
     scramble = set(competition.divisions.filter(kind="scramble").values_list("pk", flat=True))
     rows = []
     for sp in plan.sessions:
         for g in sp.games:
             rows.append(Game(
-                division_id=g.division_id, session=sp.session, slot=g.slot, court=g.court,
+                division_id=g.division_id, session=sp.session, start_minute=g.start,
+                duration=g.duration, court=g.court,
                 team_a_id=g.team_a_id, team_b_id=g.team_b_id,
                 a1_id=g.a[0], a2_id=g.a[1] if len(g.a) > 1 else None,
                 b1_id=g.b[0], b2_id=g.b[1] if len(g.b) > 1 else None,
@@ -334,28 +392,33 @@ def division_courts(division):
     return preferred_courts(divisions, effective_caps(competition), competition.num_courts).get(division.pk, [])
 
 
-def place_game(session, division, cap, min_slot=0, **game_fields):
-    """Put one extra game (e.g. a bracket match) in the earliest slot with a free court.
+def place_game(session, division, cap, min_start=0, **game_fields):
+    """Put one extra game (e.g. a bracket match) at the earliest time a court is free.
 
     The division's own courts are used first (the same courts as its round robin); another
-    free court is borrowed only when all of its own courts are busy in that slot.
+    free court is borrowed only when all of its own courts are busy then. The game's people
+    must be free for the whole match, in every division.
     """
+    from leagues.models import Player
+
     competition = session.competition
-    players = {game_fields.get(k) for k in ("a1_id", "a2_id", "b1_id", "b2_id")} - {None}
+    duration = division.minutes
+    ids = [game_fields.get(k) for k in ("a1_id", "a2_id", "b1_id", "b2_id")]
+    persons = {p.person_key for p in Player.objects.filter(pk__in=[i for i in ids if i])}
     own = division_courts(division)
-    existing = list(session.games.all())
-    slot = min_slot
-    while slot < MAX_SLOTS:
-        in_slot = [g for g in existing if g.slot == slot]
-        courts_taken = {g.court for g in in_slot}
-        busy = set()
-        for g in in_slot:
-            busy |= {g.a1_id, g.a2_id, g.b1_id, g.b2_id}
-        div_used = sum(1 for g in in_slot if g.division_id == division.pk)
-        free = [c for c in range(1, competition.num_courts + 1) if c not in courts_taken]
-        if free and div_used < cap and not (players & busy):
+    existing = list(session.games.select_related("a1", "a2", "b1", "b2"))
+    step = math.gcd(duration, *[g.duration for g in existing]) if existing else duration
+    t = min_start
+    while t < MAX_MINUTES:
+        end = t + duration
+        overlapping = [g for g in existing if g.start_minute < end and t < g.end_minute]
+        taken = {g.court for g in overlapping}
+        busy = {p.person_key for g in overlapping for p in (g.a1, g.a2, g.b1, g.b2) if p}
+        div_used = sum(1 for g in overlapping if g.division_id == division.pk)
+        free = [c for c in range(1, competition.num_courts + 1) if c not in taken]
+        if free and div_used < cap and not (persons & busy):
             court = next((c for c in own if c in free), free[0])
-            return Game.objects.create(division=division, session=session, slot=slot,
-                                       court=court, **game_fields)
-        slot += 1
+            return Game.objects.create(division=division, session=session, start_minute=t,
+                                       duration=duration, court=court, **game_fields)
+        t += step
     raise RuntimeError("No free court found")

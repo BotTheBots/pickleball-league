@@ -39,19 +39,23 @@ class CircleTests(TestCase):
 
 class EngineTests(TestCase):
     def assert_valid(self, comp):
+        """No court or person is booked for two overlapping matches; caps are respected."""
         caps = effective_caps(comp)
         for s in comp.sessions.all():
-            games = list(s.games.all())
-            self.assertEqual(max(Counter((g.slot, g.court) for g in games).values(), default=1), 1)
-            for slot in {g.slot for g in games}:
-                in_slot = [g for g in games if g.slot == slot]
-                people = [p for g in in_slot for p in (g.a1_id, g.a2_id, g.b1_id, g.b2_id) if p]
-                self.assertEqual(len(people), len(set(people)), "player double booked")
-                self.assertLessEqual(len(in_slot), comp.num_courts)
-                for d, n in Counter(g.division_id for g in in_slot).items():
+            games = list(s.games.select_related("a1", "a2", "b1", "b2", "division"))
+            for g in games:
+                self.assertTrue(1 <= g.court <= comp.num_courts)
+                self.assertEqual(g.duration, g.division.minutes)
+                during = [h for h in games if h.start_minute < g.end_minute and g.start_minute < h.end_minute]
+                self.assertEqual(sum(1 for h in during if h.court == g.court), 1, "court double booked")
+                mine = {p.person_key for p in (g.a1, g.a2, g.b1, g.b2) if p}
+                for h in during:
+                    if h.pk != g.pk:
+                        theirs = {p.person_key for p in (h.a1, h.a2, h.b1, h.b2) if p}
+                        self.assertFalse(mine & theirs, f"person double booked: {mine & theirs}")
+                at_start = Counter(h.division_id for h in games if h.start_minute <= g.start_minute < h.end_minute)
+                for d, n in at_start.items():
                     self.assertLessEqual(n, caps[d])
-                for g in in_slot:
-                    self.assertTrue(1 <= g.court <= comp.num_courts)
 
     def test_many_random_setups(self):
         rng = random.Random(0)
@@ -169,3 +173,56 @@ class EngineTests(TestCase):
         self.assertEqual(sum(split.values()), 6)
         self.assertGreater(split[men.pk], split[women.pk])
         self.assertGreaterEqual(split[women.pk], 1)
+
+
+class TimingTests(TestCase):
+    """Different match lengths per division, and people in more than one division."""
+
+    def test_scramble_uses_its_own_shorter_match_length(self):
+        comp = make_comp(weeks=1)
+        teams = Division.objects.create(competition=comp, level="beginner", kind="mens", games_per_session=2)
+        scr = Division.objects.create(competition=comp, level="beginner", kind="scramble", match_minutes=15)
+        add_players(teams, 8, "M")
+        add_players(scr, 8)
+        generate_teams(teams)
+        save_plan(comp, build_plan(comp, seed=1))
+        self.assertEqual(set(Game.objects.filter(division=scr).values_list("duration", flat=True)), {15})
+        self.assertEqual(set(Game.objects.filter(division=teams).values_list("duration", flat=True)), {30})
+        EngineTests.assert_valid(self, comp)
+
+    def test_same_person_in_two_divisions_is_never_double_booked(self):
+        from leagues.testutils import player_client
+        comp = make_comp(weeks=1, num_courts=8)
+        men = Division.objects.create(competition=comp, level="beginner", kind="mens", games_per_session=3)
+        scr = Division.objects.create(competition=comp, level="beginner", kind="scramble", match_minutes=15)
+        # Eight people play both divisions: same account in each, or the same name typed by the organizer.
+        for i in range(8):
+            _, user = player_client(f"both{i}", f"Both{i}", "Player")
+            Player.objects.create(division=men, name=f"Both{i} Player", gender="M", user=user)
+            Player.objects.create(division=scr, name=f"Both{i} Player", gender="M", user=user)
+        for i in range(4):  # typed in by name only, in both divisions
+            Player.objects.create(division=men, name=f"Typed {i}", gender="M")
+            Player.objects.create(division=scr, name=f"typed  {i}", gender="M")
+        generate_teams(men, seed=4)
+        save_plan(comp, build_plan(comp, seed=4))
+        self.assertTrue(Game.objects.filter(division=men).exists())
+        self.assertTrue(Game.objects.filter(division=scr).exists())
+        EngineTests.assert_valid(self, comp)
+
+    def test_rebuild_keeps_played_weeks(self):
+        comp = make_comp(weeks=3)
+        d = Division.objects.create(competition=comp, level="beginner", kind="womens", games_per_session=1)
+        add_players(d, 8, "F")
+        generate_teams(d)
+        save_plan(comp, build_plan(comp, seed=1))
+        from scoring.services import admin_set_score
+        week1 = list(Game.objects.filter(session__number=1))
+        admin_set_score(week1[0], [[11, 3], [11, 4]], comp.owner)
+        kept_ids = {g.pk for g in week1}
+        plan = build_plan(comp, seed=2)
+        self.assertEqual([s.number for s in plan.kept], [1])
+        self.assertEqual([sp.session.number for sp in plan.sessions], [2, 3])
+        save_plan(comp, plan)
+        self.assertEqual(set(Game.objects.filter(session__number=1).values_list("pk", flat=True)), kept_ids)
+        self.assertEqual(Game.objects.get(pk=week1[0].pk).status, Game.FINAL)
+        self.assertTrue(Game.objects.filter(session__number=3).exists())

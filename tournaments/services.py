@@ -122,13 +122,13 @@ def _schedule(match):
                                           position__in=[match.position * 2, match.position * 2 + 1],
                                           game__isnull=False)
     if match.round_no == 1:
-        rr_last = prior.filter(stage=Game.ROUND_ROBIN).order_by("-slot").first()
-        min_slot = rr_last.slot + 1 if rr_last else 0
+        rr_games = list(prior.filter(stage=Game.ROUND_ROBIN))
+        min_start = max((g.end_minute for g in rr_games), default=0)
     else:
-        min_slot = max([f.game.slot + 1 for f in feeders] or [0])
+        min_start = max([f.game.end_minute for f in feeders] or [0])
     tmp = Game(rounds_count=comp.bracket_format)
     _set_players(tmp, match)
-    game = place_game(session, division, effective_caps(comp).get(division.pk, 1), min_slot,
+    game = place_game(session, division, effective_caps(comp).get(division.pk, 1), min_start,
                       stage=Game.BRACKET, team_a_id=match.team_a_id, team_b_id=match.team_b_id,
                       a1_id=tmp.a1_id, a2_id=tmp.a2_id, b1_id=tmp.b1_id, b2_id=tmp.b2_id,
                       rounds_count=comp.bracket_format)

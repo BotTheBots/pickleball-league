@@ -41,6 +41,8 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 ## Rules the app follows
 - **Matches**: men's / women's / mixed round robin = best 2 of 3 games to 11. Scramble = one game to 11. Brackets: single game or best 2 of 3 (setting).
 - **Teams** stay the same all season; opponents rotate weekly (circle method). **Scramble**: each night every player partners with every other player once; individual standings.
+- **Season start**: players join while sign-ups are open; nothing is scheduled. "Close sign-ups & build" makes random teams and opens the schedule preview. Late joiners (after reopening) wait for the organizer to pair them. Organizers can swap two players between teams.
+- **Timing**: each division has its own minutes per match (e.g. scramble 15, teams 30). One person in several divisions (same account or same typed name) is never booked for overlapping matches. Rebuilding the schedule only replaces weeks that haven't been played.
 - **Courts**: each division has a court cap (a limit, not a reservation). The suggested split gives courts to the divisions with the most games per night. Divisions with more teams than courts play in waves, so everyone plays.
 - **Scores**: admins/co-admins any time (final). If enabled, players on game day only; the other team must confirm or dispute.
 - **Time zone**: each competition has one (default Central, which covers most of Texas). It decides when "game day" starts and ends.

@@ -8,7 +8,7 @@
       <div class="card-head" style="padding:1rem 1rem 0"><h2>Today's games</h2>
         <a class="right" href="{% url 'board' competition.pk %}">Court board →</a></div>
       {% for g in today_games %}
-        {% ifchanged g.slot %}<div class="time-head">{{ g.start_time|time:"g:i A" }}</div>{% endifchanged %}
+        {% ifchanged g.start_minute %}<div class="time-head">{{ g.start_time|time:"g:i A" }}</div>{% endifchanged %}
         {% include "_game.html" with show_division=True %}
       {% empty %}
         <div class="empty-state"><div class="icon">🏓</div>No games today.
