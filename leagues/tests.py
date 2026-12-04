@@ -40,6 +40,7 @@ class PageSmokeTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=io.StringIO())
+        Competition.objects.update(signups_open=True)  # these tests join the demo leagues
 
     def pages(self, comp):
         game = Game.objects.filter(session__competition=comp).first()

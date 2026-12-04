@@ -19,3 +19,13 @@ document.addEventListener("submit", function (e) {
   radios.forEach(function (r) { r.addEventListener("change", sync); });
   sync();
 })();
+
+// Competition tabs scroll sideways on phones. After a page loads, center the active tab
+// (e.g. "Standings") so it's visible instead of hidden off to the right.
+(function () {
+  var tabs = document.querySelector(".tabs");
+  var active = tabs && tabs.querySelector("a.active");
+  if (!active || tabs.scrollWidth <= tabs.clientWidth) return;
+  var target = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+  tabs.scrollLeft = Math.max(0, Math.min(target, tabs.scrollWidth - tabs.clientWidth));
+})();

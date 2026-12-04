@@ -16,6 +16,7 @@ class SecurityTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=io.StringIO())
+        Competition.objects.update(signups_open=True)  # these tests join the demo leagues
         cls.comp = Competition.objects.get(name="Thursday Night League")
         cls.div = cls.comp.divisions.get(kind="mens")
         cls.outsider = User.objects.create_user("outsider", password="Secret-pass-123")
