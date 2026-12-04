@@ -31,7 +31,8 @@
         {% if competition.location %}<dt>Where</dt><dd>{{ competition.location }}</dd>{% endif %}
         <dt>When</dt><dd>{{ competition.start_time|time:"g:i A" }}–{{ competition.end_time|time:"g:i A" }}</dd>
         <dt>Format</dt><dd>{{ competition.get_kind_display }}{% if competition.has_bracket %} · {% if competition.is_tournament %}top {{ competition.advance_count }} advance{% else %}playoffs: top {{ competition.advance_count }}{% endif %} · {{ competition.get_bracket_format_display }}{% else %} · standings decide the winner{% endif %}</dd>
-        <dt>Scoring</dt><dd>4 rounds to 11 · max 44 pts</dd>
+        <dt>Matches</dt><dd>Best 2 of 3 games to 11 · Scramble: 1 game, new partner each game</dd>
+        <dt>Standings</dt><dd>Wins, then points scored</dd>
       </dl>
       {% if competition.notes %}<p style="margin-top:.75rem">{{ competition.notes|linebreaksbr }}</p>{% endif %}
     </div>

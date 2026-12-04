@@ -53,8 +53,10 @@ class Game(models.Model):
     b1 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     b2 = models.ForeignKey(Player, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
-    rounds_count = models.PositiveSmallIntegerField(default=4)
-    scores = models.JSONField(default=list, blank=True, help_text="[[a, b], ...] one pair per round")
+    # A match is best 2 of 3 games (rounds_count=3) or a single game (rounds_count=1).
+    # Men's/women's/mixed round robin: 3. Scramble: 1. Brackets: the competition's setting.
+    rounds_count = models.PositiveSmallIntegerField(default=3, help_text="Games in the match: 1 or 3 (best 2 of 3)")
+    scores = models.JSONField(default=list, blank=True, help_text="[[a, b], ...] one pair per game played")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=SCHEDULED)
 
     class Meta:
@@ -90,7 +92,15 @@ class Game(models.Model):
         return self.session.slot_time(self.slot)
 
     @property
-    def rounds_won(self):
+    def is_best_of_three(self):
+        return self.rounds_count == 3
+
+    @property
+    def format_label(self):
+        return "Best 2 of 3" if self.is_best_of_three else "Single game"
+
+    @property
+    def games_won(self):
         a = sum(1 for x, y in self.scores if x > y)
         b = sum(1 for x, y in self.scores if y > x)
         return a, b
@@ -101,11 +111,11 @@ class Game(models.Model):
 
     @property
     def winner_side(self):
-        """Side with more rounds won; points break a 2-2 tie."""
+        """Side that won more games (best 2 of 3), or won the single game."""
         if self.status != self.FINAL or not self.scores:
             return None
-        a, b = self.rounds_won
-        if a == b:
+        a, b = self.games_won
+        if a == b:  # only possible with bad data
             a, b = self.points
         return "A" if a > b else "B" if b > a else None
 

@@ -60,7 +60,7 @@
           <div class="court-chip" style="{% if g.winner_side == mine %}background:#e2f3e8;color:#1f8a4c{% else %}background:#fde3e1;color:#c0352b{% endif %}"><span>{{ g.session.date|date:"M j" }}</span><b>{% if g.winner_side == mine %}W{% else %}L{% endif %}</b></div>
           <div class="matchup"><div>vs <b>{% if mine == "A" %}{{ g|side:"B" }}{% else %}{{ g|side:"A" }}{% endif %}</b></div>
             <div class="members">{% if mine == "A" %}with {{ g|names:"A" }}{% else %}with {{ g|names:"B" }}{% endif %}</div></div>
-          <div class="score"><span class="big">{% if mine == "A" %}{{ g.rounds_won.0 }}–{{ g.rounds_won.1 }}{% else %}{{ g.rounds_won.1 }}–{{ g.rounds_won.0 }}{% endif %}</span><span class="muted">rounds</span></div>
+          <div class="score">{% if g.is_best_of_three %}<span class="big">{% if mine == "A" %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.games_won.1 }}–{{ g.games_won.0 }}{% endif %}</span><span class="muted">games</span>{% else %}<span class="big">{% if mine == "A" %}{{ g.points.0 }}–{{ g.points.1 }}{% else %}{{ g.points.1 }}–{{ g.points.0 }}{% endif %}</span>{% endif %}</div>
         </a>
         {% endwith %}
       {% empty %}
@@ -88,7 +88,8 @@
     <div class="card">
       <h3>Division rules</h3>
       <p class="muted">{{ division.rules }}</p>
-      <p class="muted">Each game is 4 rounds played to 11. You get 1 point per rally won, so a game is worth up to 44 points. W/L counts rounds won.</p>
+      <p class="muted">{% if division.is_scramble %}Each match is one game to 11, and every night you partner with every other player once.{% else %}Each match is best 2 out of 3 games, each played to 11.{% endif %}
+        Standings rank by matches won, then by total points scored.</p>
       {% if competition.allow_player_scores %}<p class="muted">You can enter scores on game day; someone on the other team confirms them.</p>
       {% else %}<p class="muted">Scores are entered by the organizers.</p>{% endif %}
       {% if competition.notes %}<p>{{ competition.notes|linebreaksbr }}</p>{% endif %}

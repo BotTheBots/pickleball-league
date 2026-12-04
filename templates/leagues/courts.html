@@ -4,17 +4,18 @@
 {% include "_compnav.html" with tab="manage" role="admin" %}
 <div class="grid side">
   <div class="card">
-    <h2>Court split &amp; games per week</h2>
+    <h2>Court split &amp; matches per week</h2>
+    <p class="muted"><b>Matches / week</b> is how many best-of-3 matches each team plays per night. Scramble is automatic: every player partners with every other player once, one game each.</p>
     <p class="muted">The <b>court cap</b> is the most courts a division can use at the same time. A division with more teams than courts plays in waves, so everyone still plays. Leave it at 0 to use the suggestion.</p>
     <form method="post" class="form">{% csrf_token %}
       <div class="table-wrap"><table>
-        <tr><th>Division</th><th class="num">Suggested</th><th>Court cap</th><th>Games / week</th></tr>
+        <tr><th>Division</th><th class="num">Suggested</th><th>Court cap</th><th>Matches / week</th></tr>
         {% for d, cap, games, sug in rows %}
           <tr>
             <td><span class="dot bg-{{ d.kind }}"></span> {{ d }}</td>
             <td class="num">{{ sug }}</td>
             <td style="width:110px">{{ cap }}{{ cap.errors }}</td>
-            <td style="width:110px">{{ games }}{{ games.errors }}</td>
+            <td style="width:110px">{% if games %}{{ games }}{{ games.errors }}{% else %}<span class="muted" style="font-size:.85rem">Auto: {{ d.players.count|add:"-1" }} (partner everyone once)</span>{% endif %}</td>
           </tr>
         {% empty %}<tr><td colspan="4" class="muted">Add divisions first.</td></tr>{% endfor %}
       </table></div>
@@ -26,7 +27,7 @@
   </div>
   <div class="card">
     <h3>How the suggestion works</h3>
-    <p class="muted">Each division could fill <i>teams ÷ 2</i> courts at once (scramble: <i>players ÷ 4</i>). If everything fits in your {{ competition.num_courts }} courts, every division gets what it needs. If not, courts are shared out in proportion to size, with at least one each.</p>
+    <p class="muted">Each division could fill <i>teams ÷ 2</i> courts at once (scramble: <i>players ÷ 4</i>). If everything fits in your {{ competition.num_courts }} courts, every division gets what it needs. If not, each division gets one court and the rest go to the divisions with the most games per court still to play, so every division finishes at about the same time.</p>
     <p class="muted">Caps can add up to more than {{ competition.num_courts }}. They're limits, not reservations, so the scheduler fills the courts slot by slot.</p>
   </div>
 </div>

@@ -297,11 +297,12 @@ def courts(request, pk):
     if request.method == "POST" and form.is_valid():
         for d in divisions:
             d.court_cap = form.cleaned_data[f"cap_{d.pk}"]
-            d.games_per_session = form.cleaned_data[f"games_{d.pk}"]
+            d.games_per_session = form.cleaned_data.get(f"games_{d.pk}", d.games_per_session)
             d.save(update_fields=["court_cap", "games_per_session"])
         messages.success(request, "Court settings saved.")
         return redirect("plan", pk=comp.pk)
-    rows = [(d, form[f"cap_{d.pk}"], form[f"games_{d.pk}"], suggested.get(d.pk, 0)) for d in divisions]
+    rows = [(d, form[f"cap_{d.pk}"], None if d.is_scramble else form[f"games_{d.pk}"],
+             suggested.get(d.pk, 0)) for d in divisions]
     return render(request, "leagues/courts.html", {"competition": comp, "form": form, "rows": rows,
                                                    "suggested_total": sum(suggested.values())})
 

@@ -1,0 +1,17 @@
+# Render Blueprint: in the Render dashboard choose New → Blueprint and pick this repository.
+services:
+  - type: web
+    name: rally-pickleball
+    runtime: python
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true        # Render creates a random secret key
+      - key: DJANGO_HTTPS
+        value: "1"                 # force HTTPS, secure cookies, HSTS
+      - key: DJANGO_DEBUG
+        value: "0"

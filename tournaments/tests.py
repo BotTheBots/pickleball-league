@@ -25,7 +25,7 @@ class BracketTests(TestCase):
         generate_teams(self.div, seed=1)
         save_plan(self.comp, build_plan(self.comp, seed=1))
         for g in Game.objects.all():
-            admin_set_score(g, [[11, 4]] * 3 + [[4, 11]], self.admin)
+            admin_set_score(g, [[11, 4], [11, 6]], self.admin)
 
     def test_seed_order(self):
         self.assertEqual(seed_order(4), [1, 4, 2, 3])

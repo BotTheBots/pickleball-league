@@ -12,7 +12,7 @@ from scheduling.models import Game
 from . import services
 from .standings import division_standings
 
-R = [[11, 5], [11, 7], [9, 11], [11, 3]]  # A wins 3 rounds to 1
+R = [[11, 5], [9, 11], [11, 3]]  # side A wins the match 2 games to 1 (31 points to 19)
 
 
 class ScoreFlowTests(TestCase):
@@ -33,7 +33,7 @@ class ScoreFlowTests(TestCase):
     def post_scores(self, client, scores):
         data = {"submit": "1"}
         for i, (x, y) in enumerate(scores, 1):
-            data[f"round_{i}_a"], data[f"round_{i}_b"] = x, y
+            data[f"game_{i}_a"], data[f"game_{i}_b"] = x, y
         return client.post(f"/game/{self.game.pk}/", data)
 
     def claim(self, player):
@@ -52,7 +52,7 @@ class ScoreFlowTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.FINAL)
         top = division_standings(self.div)[0]
-        self.assertEqual((top.wins, top.losses, top.points_for), (3, 1, 42))
+        self.assertEqual((top.played, top.wins, top.losses, top.points_for), (1, 1, 0, 31))
 
     def test_dispute_flags_game(self):
         services.player_submit(self.game, self.a, R)
@@ -97,14 +97,23 @@ class ScoreFlowTests(TestCase):
         self.assertEqual(self.game.status, Game.FINAL)
 
     def test_validation(self):
-        with self.assertRaises(services.ScoreError):
-            services.parse_scores(self.game, {"round_1_a": "11", "round_1_b": "11"})
-        with self.assertRaises(services.ScoreError):
-            services.parse_scores(self.game, {"round_1_a": "11", "round_1_b": "4"})  # needs 4 rounds
+        bad = [
+            {"game_1_a": "11", "game_1_b": "11"},                                   # tie
+            {"game_1_a": "11", "game_1_b": "4"},                                    # nobody won 2
+            {"game_1_a": "11", "game_1_b": "4", "game_2_a": "11", "game_2_b": "6",
+             "game_3_a": "11", "game_3_b": "2"},                                    # game 3 not needed
+        ]
+        for data in bad:
+            with self.assertRaises(services.ScoreError):
+                services.parse_scores(self.game, data)
+        ok = services.parse_scores(self.game, {"game_1_a": "11", "game_1_b": "4",
+                                               "game_2_a": "11", "game_2_b": "9"})
+        self.assertEqual(ok, [[11, 4], [11, 9]])
+        self.assertEqual(self.game.rounds_count, 3, "men's round robin is best 2 of 3")
 
-    def test_ranking_by_points(self):
-        services.admin_set_score(self.game, [[11, 0], [0, 11], [0, 11], [11, 10]], self.admin)
-        by_wins = division_standings(self.div, "wins")
-        by_points = division_standings(self.div, "points")
-        self.assertEqual(by_wins[0].wins, 2)
-        self.assertGreaterEqual(by_points[0].points_for, by_points[1].points_for)
+    def test_standings_wins_first_then_points(self):
+        from .standings import Row, rank_rows
+        rows = [Row(1, "A", wins=2, losses=1, points_for=60), Row(2, "B", wins=2, losses=1, points_for=75),
+                Row(3, "C", wins=3, losses=0, points_for=50), Row(4, "D", wins=1, losses=2, points_for=99)]
+        self.assertEqual([r.name for r in rank_rows(list(rows), "wins")], ["C", "B", "A", "D"])
+        self.assertEqual([r.name for r in rank_rows(list(rows), "points")], ["D", "B", "A", "C"])

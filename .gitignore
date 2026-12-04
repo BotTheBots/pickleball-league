@@ -4,10 +4,12 @@
 .env.*
 !.env.example
 
-# ---------- Local database (contains real player names / accounts) ----------
-db.sqlite3
+# ---------- Database ----------
+# db.sqlite3 IS committed on purpose: Render starts from this copy (see README → Deploying).
+# Only SQLite's temporary side files are ignored.
 db.sqlite3-journal
-*.sqlite3
+db.sqlite3-wal
+db.sqlite3-shm
 
 # ---------- Python ----------
 .venv/

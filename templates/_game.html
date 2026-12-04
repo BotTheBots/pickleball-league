@@ -10,8 +10,8 @@
   </div>
   <div class="score">
     {% if g.scores %}
-      <span class="big">{{ g.rounds_won.0 }}–{{ g.rounds_won.1 }}</span>
-      <span class="muted">{{ g.score_summary }}</span>
+      <span class="big">{% if g.is_best_of_three %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.scores.0.0 }}–{{ g.scores.0.1 }}{% endif %}</span>
+      {% if g.is_best_of_three %}<span class="muted">{{ g.score_summary }}</span>{% endif %}
     {% endif %}
     {% if g.status != 'scheduled' %}<div><span class="badge status-{{ g.status }}">{{ g.get_status_display }}</span></div>{% endif %}
   </div>

@@ -48,7 +48,7 @@ def game_detail(request, pk):
     existing = request.POST if error else None
     for i in range(1, game.rounds_count + 1):
         if existing:
-            a, b = existing.get(f"round_{i}_a", ""), existing.get(f"round_{i}_b", "")
+            a, b = existing.get(f"game_{i}_a", ""), existing.get(f"game_{i}_b", "")
         elif len(game.scores) >= i:
             a, b = game.scores[i - 1]
         else:
@@ -61,7 +61,6 @@ def game_detail(request, pk):
         "pending": services.pending_report(game),
         "reports": game.reports.select_related("submitted_by_player", "submitted_by_admin", "responded_by"),
         "role": access.role_for(request, comp), "game_day": services.is_game_day(game),
-        "round_word": "Round" if game.stage == Game.ROUND_ROBIN else "Game",
     })
 
 

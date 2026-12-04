@@ -139,8 +139,9 @@ class CourtCapsForm(forms.Form):
             self.fields[f"cap_{d.pk}"] = forms.IntegerField(
                 min_value=0, max_value=50, initial=d.court_cap, label=str(d),
                 help_text=f"Suggested: {suggested.get(d.pk, 0)}")
-            self.fields[f"games_{d.pk}"] = forms.IntegerField(
-                min_value=1, max_value=20, initial=d.games_per_session, label="Games / week")
+            if not d.is_scramble:  # scramble: everyone partners once, so the count is automatic
+                self.fields[f"games_{d.pk}"] = forms.IntegerField(
+                    min_value=1, max_value=20, initial=d.games_per_session, label="Matches / week")
 
 
 class PlayoffForm(forms.ModelForm):

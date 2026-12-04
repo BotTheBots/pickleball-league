@@ -88,16 +88,43 @@ class EngineTests(TestCase):
         for t in d.teams.all():
             self.assertEqual(sorted(t.players.values_list("gender", flat=True)), ["F", "M"])
 
-    def test_scramble_partners_change(self):
+    def scramble_night(self, n):
+        comp = make_comp(name=f"S{n}", weeks=1)
+        d = Division.objects.create(competition=comp, level="beginner", kind="scramble")
+        add_players(d, n)
+        save_plan(comp, build_plan(comp, seed=n))
+        self.assert_valid(comp)
+        return d, list(Game.objects.filter(division=d))
+
+    def test_scramble_everyone_partners_everyone_once(self):
+        from itertools import combinations
+        for n in (8, 9, 12, 13):          # sizes where an exact rotation exists
+            d, games = self.scramble_night(n)
+            partners = Counter(frozenset(x) for g in games for x in ((g.a1_id, g.a2_id), (g.b1_id, g.b2_id)))
+            everyone = {frozenset(p) for p in combinations(d.players.values_list("pk", flat=True), 2)}
+            self.assertEqual(set(partners), everyone, f"{n} players: some pair never partnered")
+            self.assertEqual(max(partners.values()), 1, f"{n} players: a pair partnered twice")
+            self.assertEqual(len(games), n * (n - 1) // 4)
+            self.assertTrue(all(g.rounds_count == 1 for g in games), "scramble matches are one game")
+            per_player = Counter(p for g in games for p in (g.a1_id, g.a2_id, g.b1_id, g.b2_id))
+            self.assertEqual(set(per_player.values()), {n - 1})
+
+    def test_scramble_awkward_sizes_still_cover_everyone(self):
+        from itertools import combinations
+        for n in (6, 7, 10, 11):          # one partnership may repeat; nobody is missed
+            d, games = self.scramble_night(n)
+            partners = Counter(frozenset(x) for g in games for x in ((g.a1_id, g.a2_id), (g.b1_id, g.b2_id)))
+            everyone = {frozenset(p) for p in combinations(d.players.values_list("pk", flat=True), 2)}
+            self.assertEqual(set(partners) & everyone, everyone, f"{n} players: some pair never partnered")
+            self.assertLessEqual(sum(v - 1 for v in partners.values()), 1)
+
+    def test_fixed_team_matches_are_best_of_three(self):
         comp = make_comp(weeks=1)
-        d = Division.objects.create(competition=comp, level="beginner", kind="scramble", games_per_session=4)
-        add_players(d, 8)
-        save_plan(comp, build_plan(comp, seed=3))
-        games = list(Game.objects.filter(division=d))
-        played = Counter(p for g in games for p in (g.a1_id, g.a2_id, g.b1_id, g.b2_id))
-        self.assertTrue(all(n >= 4 for n in played.values()))
-        partners = Counter(frozenset(x) for g in games for x in ((g.a1_id, g.a2_id), (g.b1_id, g.b2_id)))
-        self.assertEqual(max(partners.values()), 1, "nobody should repeat a partner in 4 games of 8 players")
+        d = Division.objects.create(competition=comp, level="beginner", kind="womens")
+        add_players(d, 8, "F")
+        generate_teams(d)
+        save_plan(comp, build_plan(comp, seed=1))
+        self.assertTrue(all(g.rounds_count == 3 for g in Game.objects.filter(division=d)))
 
     def test_unavailable_team_sits_out(self):
         comp = make_comp(weeks=2)

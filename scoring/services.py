@@ -19,26 +19,27 @@ class ScoreError(Exception):
 
 
 def parse_scores(game, data):
-    """Read round_1_a / round_1_b ... from POST data and validate them."""
+    """Read game_1_a / game_1_b ... from POST data and validate them.
+
+    A match is either a single game (scramble, or single-game brackets) or best 2 of 3
+    (men's / women's / mixed round robin, and best-of-3 brackets).
+    """
     scores = []
     for i in range(1, game.rounds_count + 1):
-        a, b = data.get(f"round_{i}_a", "").strip(), data.get(f"round_{i}_b", "").strip()
+        a, b = data.get(f"game_{i}_a", "").strip(), data.get(f"game_{i}_b", "").strip()
         if a == "" and b == "":
             continue
         try:
             a, b = int(a), int(b)
         except ValueError:
-            raise ScoreError(f"Round {i}: enter both scores as numbers.")
+            raise ScoreError(f"Game {i}: enter both scores as numbers.")
         if a < 0 or b < 0 or a > 30 or b > 30:
-            raise ScoreError(f"Round {i}: scores must be between 0 and 30.")
+            raise ScoreError(f"Game {i}: scores must be between 0 and 30.")
         if a == b:
-            raise ScoreError(f"Round {i}: a round can't end in a tie.")
+            raise ScoreError(f"Game {i}: a game can't end in a tie.")
         scores.append([a, b])
 
-    if game.stage == Game.ROUND_ROBIN:
-        if len(scores) != game.rounds_count:
-            raise ScoreError(f"Enter all {game.rounds_count} rounds.")
-    elif game.rounds_count == 1:
+    if game.rounds_count == 1:
         if len(scores) != 1:
             raise ScoreError("Enter the game score.")
     else:  # best 2 of 3

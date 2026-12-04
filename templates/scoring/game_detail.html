@@ -17,8 +17,13 @@
       </div>
       {% if game.scores %}
         <div style="text-align:center;margin-top:1rem">
-          <div style="font-size:2.4rem;font-weight:800" class="tabular">{{ game.rounds_won.0 }} – {{ game.rounds_won.1 }}</div>
-          <div class="muted">{{ round_word }}s won · points {{ game.points.0 }} – {{ game.points.1 }}</div>
+          {% if game.is_best_of_three %}
+            <div style="font-size:2.4rem;font-weight:800" class="tabular">{{ game.games_won.0 }} – {{ game.games_won.1 }}</div>
+            <div class="muted">games won · points {{ game.points.0 }} – {{ game.points.1 }}</div>
+          {% else %}
+            <div style="font-size:2.4rem;font-weight:800" class="tabular">{{ game.points.0 }} – {{ game.points.1 }}</div>
+            <div class="muted">single game</div>
+          {% endif %}
           <div class="tabular" style="margin-top:.35rem">{% for a, b in game.scores %}<span class="team-chip">{{ a }}–{{ b }}</span>{% endfor %}</div>
         </div>
       {% endif %}
@@ -50,9 +55,9 @@
         <div class="round-inputs">
           <div></div><div class="h">{{ game|side:"A" }}</div><div class="h">{{ game|side:"B" }}</div>
           {% for i, a, b in rounds %}
-            <div class="h">{{ round_word }} {{ i }}</div>
-            <input type="number" inputmode="numeric" min="0" max="30" name="round_{{ i }}_a" value="{{ a }}" aria-label="{{ round_word }} {{ i }} {{ game|side:'A' }}">
-            <input type="number" inputmode="numeric" min="0" max="30" name="round_{{ i }}_b" value="{{ b }}" aria-label="{{ round_word }} {{ i }} {{ game|side:'B' }}">
+            <div class="h">Game {{ i }}{% if i == 3 %}<br><span style="font-weight:400">if needed</span>{% endif %}</div>
+            <input type="number" inputmode="numeric" min="0" max="30" name="game_{{ i }}_a" value="{{ a }}" aria-label="Game {{ i }} {{ game|side:'A' }}">
+            <input type="number" inputmode="numeric" min="0" max="30" name="game_{{ i }}_b" value="{{ b }}" aria-label="Game {{ i }} {{ game|side:'B' }}">
           {% endfor %}
         </div>
         <button class="btn primary" name="submit" value="1" style="margin-top:1rem">Save score</button>
@@ -91,8 +96,9 @@
     </div>
     {% endif %}
     <div class="card"><h3>Scoring</h3>
-      {% if game.stage == 'rr' %}<p class="muted">4 rounds to 11. W/L counts rounds won; points add up across rounds (max 44).</p>
-      {% else %}<p class="muted">{{ competition.get_bracket_format_display }}. The winner moves on automatically.</p>{% endif %}
+      {% if game.is_best_of_three %}<p class="muted">Best 2 out of 3 games, each played to 11. Leave game 3 empty if one team won the first two.</p>
+      {% else %}<p class="muted">One game, played to 11.</p>{% endif %}
+      <p class="muted">{% if game.stage == 'rr' %}Standings: the match winner gets the W; every point scored counts toward Points.{% else %}The winner moves on automatically.{% endif %}</p>
     </div>
   </div>
 </div>

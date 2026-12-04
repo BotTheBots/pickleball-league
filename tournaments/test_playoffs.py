@@ -13,7 +13,7 @@ from scoring.services import admin_set_score
 from .models import BracketMatch
 from .services import BracketError, generate_bracket
 
-WIN = [[11, 4], [11, 5], [11, 6], [4, 11]]
+WIN = [[11, 4], [6, 11], [11, 5]]
 
 
 class PlayoffTests(TestCase):

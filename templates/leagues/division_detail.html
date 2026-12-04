@@ -79,7 +79,7 @@
       <h3>Settings</h3>
       <dl class="kv">
         <dt>Court cap</dt><dd>{% if division.court_cap %}{{ division.court_cap }}{% else %}Auto{% endif %}</dd>
-        <dt>Games / week</dt><dd>{{ division.games_per_session }}</dd>
+        <dt>Matches / week</dt><dd>{% if division.is_scramble %}Auto: partner everyone once{% else %}{{ division.games_per_session }} (best of 3){% endif %}</dd>
       </dl>
       <a class="btn small" style="margin-top:.6rem" href="{% url 'courts' competition.pk %}">Change</a>
     </div>

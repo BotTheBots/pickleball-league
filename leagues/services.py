@@ -1,5 +1,4 @@
 """Roster parsing, team generation and court-split suggestions."""
-import math
 import random
 
 from django.db import transaction
@@ -118,40 +117,46 @@ def simultaneous_need(division):
     return division.teams.count() // 2
 
 
-def suggest_court_split(competition):
-    """Split the courts between divisions in proportion to how many courts each could use.
+def nightly_games(division):
+    """How many games this division plays in one night (its workload)."""
+    if division.is_scramble:
+        n = division.players.count()
+        return -(-n * (n - 1) // 4) if n >= 4 else 0   # everyone partners everyone once
+    return (division.teams.count() // 2) * division.games_per_session
 
-    Every division with players gets at least one court. If there are more divisions than
-    courts, each gets one and the scheduler shares courts across time slots.
+
+def suggest_court_split(competition):
+    """Split the courts between divisions by workload.
+
+    Each division can use at most `simultaneous_need` courts at once. If everything fits,
+    every division gets that. Otherwise every division gets one court, and each remaining
+    court goes, one at a time, to the division with the most games per court still to play
+    (the D'Hondt method). That evens out how long each division takes, so the night ends
+    as early as possible. If there are more divisions than courts, each gets one and the
+    scheduler shares courts across time slots.
     """
     divisions = list(competition.divisions.all())
-    needs = {d.pk: simultaneous_need(d) for d in divisions}
-    active = [d for d in divisions if needs[d.pk] > 0]
+    need = {d.pk: simultaneous_need(d) for d in divisions}
+    load = {d.pk: nightly_games(d) for d in divisions}
+    active = [d.pk for d in divisions if need[d.pk] > 0]
     courts = competition.num_courts
     result = {d.pk: 0 for d in divisions}
     if not active:
         return result
-    if sum(needs[d.pk] for d in active) <= courts:
-        for d in active:
-            result[d.pk] = needs[d.pk]
+    if sum(need[pk] for pk in active) <= courts:
+        for pk in active:
+            result[pk] = need[pk]
         return result
-    if len(active) >= courts:
-        for d in active:
-            result[d.pk] = 1
-        return result
-
-    # Largest-remainder method with a minimum of one court per division.
-    for d in active:
-        result[d.pk] = 1
+    for pk in active:
+        result[pk] = 1
     remaining = courts - len(active)
-    extra_need = {d.pk: needs[d.pk] - 1 for d in active}
-    total_extra = sum(extra_need.values())
-    shares = {pk: remaining * n / total_extra for pk, n in extra_need.items()} if total_extra else {}
-    for pk, share in shares.items():
-        result[pk] += math.floor(share)
-    leftover = courts - sum(result.values())
-    for pk in sorted(shares, key=lambda k: shares[k] - math.floor(shares[k]), reverse=True)[:leftover]:
-        result[pk] += 1
+    while remaining > 0:
+        eligible = [pk for pk in active if result[pk] < need[pk]]
+        if not eligible:
+            break
+        best = max(eligible, key=lambda pk: load[pk] / result[pk])
+        result[best] += 1
+        remaining -= 1
     return result
 
 

@@ -21,7 +21,7 @@
           <a class="cell kind-{{ g.division.kind }}{% if g.mine %} mine{% endif %}" href="{% url 'game_detail' g.pk %}">
             <div class="dv">{{ g.division }}{% if g.stage == 'bracket' %} · Bracket{% endif %}</div>
             <div>{{ g|side:"A" }}</div><div class="muted">vs {{ g|side:"B" }}</div>
-            {% if g.status == 'final' %}<b>{{ g.rounds_won.0 }}–{{ g.rounds_won.1 }}</b>{% endif %}
+            {% if g.status == 'final' %}<b>{% if g.is_best_of_three %}{{ g.games_won.0 }}–{{ g.games_won.1 }}{% else %}{{ g.scores.0.0 }}–{{ g.scores.0.1 }}{% endif %}</b>{% endif %}
           </a>
         {% else %}<div class="cell empty"></div>{% endif %}
       {% endfor %}

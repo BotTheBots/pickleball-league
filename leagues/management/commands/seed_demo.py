@@ -21,12 +21,17 @@ LAST = ["Smith", "Jones", "Brown", "Lee", "Clark", "Hall", "Young", "King", "Wri
         "Adams", "Nelson", "Hill", "Moore", "Reed", "Cook", "Ward", "Gray", "Hayes"]
 
 
-def random_game(rng):
-    rounds = []
-    for _ in range(4):
+def random_game(rng, games=3):
+    """A valid result: one game, or best 2 of 3 (third game only when the first two split)."""
+    def one():
         loser = rng.randint(3, 9)
-        rounds.append([11, loser] if rng.random() < .5 else [loser, 11])
-    return rounds
+        return [11, loser] if rng.random() < .5 else [loser, 11]
+    if games == 1:
+        return [one()]
+    first, second = one(), one()
+    if (first[0] > first[1]) == (second[0] > second[1]):
+        return [first, second]
+    return [first, second, one()]
 
 
 class Command(BaseCommand):
@@ -60,7 +65,7 @@ class Command(BaseCommand):
         save_plan(league, build_plan(league, seed=42))
         # Week 1 already played
         for g in Game.objects.filter(session__competition=league, session__number=1):
-            admin_set_score(g, random_game(rng), user)
+            admin_set_score(g, random_game(rng, g.rounds_count), user)
 
         tourney = Competition.objects.create(
             name="Fall Classic", kind=Competition.TOURNAMENT, location="Riverside Courts", owner=user,
@@ -75,7 +80,7 @@ class Command(BaseCommand):
             generate_teams(d, seed=2)
         save_plan(tourney, build_plan(tourney, seed=5))
         for g in Game.objects.filter(session__competition=tourney):
-            admin_set_score(g, random_game(rng), user)
+            admin_set_score(g, random_game(rng, g.rounds_count), user)
         for d in tourney.divisions.all():
             generate_bracket(d)
 

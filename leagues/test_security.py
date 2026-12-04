@@ -111,9 +111,8 @@ class SecurityTests(TestCase):
     def test_spectator_cannot_score(self):
         self.client.get(f"/join/{self.comp.spectator_code}/")
         game = Game.objects.filter(session__competition=self.comp, status=Game.SCHEDULED).first()
-        self.client.post(f"/game/{game.pk}/", {"submit": "1", "round_1_a": 11, "round_1_b": 0,
-                                               "round_2_a": 11, "round_2_b": 0, "round_3_a": 11,
-                                               "round_3_b": 0, "round_4_a": 11, "round_4_b": 0})
+        self.client.post(f"/game/{game.pk}/", {"submit": "1", "game_1_a": 11, "game_1_b": 0,
+                                               "game_2_a": 11, "game_2_b": 0})
         self.client.post(f"/game/{game.pk}/respond/", {"action": "confirm"})
         game.refresh_from_db()
         self.assertEqual(game.status, Game.SCHEDULED)

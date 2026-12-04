@@ -27,7 +27,7 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 - **Player devices** hold a secret token. "Release name" invalidates it, which signs the old phone out. One name per device per division.
 - **Brute-force limits:** 10 wrong logins or 15 wrong join codes per IP address in 15 minutes, then the site returns "Too many attempts". This also covers `/django-admin/`.
 - **Browser protections:** a Content Security Policy that allows no inline JavaScript, clickjacking protection, nosniff, CSRF tokens on every form, and HttpOnly cookies.
-- **Deploying:** set `DJANGO_ALLOWED_HOSTS=yourdomain.com` and `DJANGO_HTTPS=1` (forces HTTPS, secure cookies, HSTS), then run `python manage.py collectstatic` and `python manage.py check --deploy`.
+- **Deploying:** see *Deploying to Render* below.
 
 ## How it's organized
 
@@ -39,11 +39,36 @@ Open http://127.0.0.1:8000. Tests: `python manage.py test`.
 | `tournaments` | Seeding from standings, brackets with byes, automatic advancement |
 
 ## Rules the app follows
-- **Game** = 4 rounds played to 11. **W/L** counts rounds; **points** = points scored (max 44 per game).
-- **Teams** stay the same all season; opponents rotate weekly (circle method). **Scramble**: new partner every game, individual standings.
-- **Courts**: each division has a court cap (a limit, not a reservation). Divisions with more teams play in waves, so everyone plays.
+- **Matches**: men's / women's / mixed round robin = best 2 of 3 games to 11. Scramble = one game to 11. Brackets: single game or best 2 of 3 (setting).
+- **Teams** stay the same all season; opponents rotate weekly (circle method). **Scramble**: each night every player partners with every other player once; individual standings.
+- **Courts**: each division has a court cap (a limit, not a reservation). The suggested split gives courts to the divisions with the most games per night. Divisions with more teams than courts play in waves, so everyone plays.
 - **Scores**: admins/co-admins any time (final). If enabled, players on game day only; the other team must confirm or dispute.
 - **Time zone**: each competition has one (default Central, which covers most of Texas). It decides when "game day" starts and ends.
-- **Ranking**: wins → head-to-head → point difference → points (or sort by points).
+- **Standings**: W/L = matches won/lost; Points = every point scored. Ranked by wins (then fewest losses), ties ordered by points scored. A "By points" view is also available.
 - **Brackets**: top N seeds, best of 1 or best 2 of 3, byes for top seeds when N isn't a power of 2.
 - **Players** have no accounts: join code → tap name → device remembered. Admins can release a name.
+
+## Deploying to Render
+
+The repository includes everything Render needs:
+
+| File | Purpose |
+|---|---|
+| `render.yaml` | Render Blueprint: one free web service, generates `DJANGO_SECRET_KEY`, turns on HTTPS settings |
+| `build.sh` | Build step: install packages, `collectstatic`, `migrate` |
+| `db.sqlite3` | The starting database (committed on purpose) |
+
+Steps:
+1. Push the repository to GitHub.
+2. In the Render dashboard: **New → Blueprint**, connect the GitHub repo, and click **Apply**.
+3. Render builds the site and gives you an address like `https://rally-pickleball.onrender.com`.
+   That address is allowed automatically (`RENDER_EXTERNAL_HOSTNAME`).
+
+**Important:** Render's disk is temporary. Every deploy or restart (the free plan also sleeps
+after inactivity) starts again from the committed `db.sqlite3`, so changes made on the live
+site are lost. To keep new data, make changes locally, commit `db.sqlite3` and push. For a
+permanent live database, switch to Render PostgreSQL later.
+
+The committed database contains organizer accounts (emails and password hashes). Change the
+`demo` account's password (or delete it) before sharing the live site, because its password is
+published in this README.

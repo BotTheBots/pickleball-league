@@ -4,8 +4,8 @@ Building a schedule happens in three steps:
 
 1. **Matchups**: fixed-team divisions use a round-robin "circle" rotation that continues
    from week to week, so opponents change while teams stay the same. An odd team count adds
-   a dummy opponent, which spreads byes evenly. Scramble divisions draw new foursomes every
-   game and pick partners each player has played with least.
+   a dummy opponent, which spreads byes evenly. Scramble divisions use the same rotation
+   on players so that, each night, every player partners with every other player once.
 2. **Availability**: a team sits out a week if one of its players marked that week
    unavailable. A scramble player who is away simply isn't drawn that week.
 3. **Court packing**: each week the games of every division share the courts. Time slot by
@@ -111,53 +111,66 @@ def fixed_team_games(division, teams, sessions, unavailable):
     return out, sitting
 
 
-def best_split(four, partner_count, opp_count):
-    """Split four players into two pairs, preferring the fewest repeat partners and opponents."""
-    a, b, c, d = four
-    options = [((a, b), (c, d)), ((a, c), (b, d)), ((a, d), (b, c))]
+def partner_rotation(player_ids, rng):
+    """Scramble night: every player partners with every other player exactly once.
 
-    def cost(opt):
-        (p, q), (r, s) = opt
-        partner = partner_count[frozenset((p, q))] + partner_count[frozenset((r, s))]
-        opp = sum(opp_count[frozenset((x, y))] for x in (p, q) for y in (r, s))
-        return partner * 10 + opp
+    Uses the circle method on the *players* (not teams): each circle round pairs everyone
+    up, and those pairs are partnerships. Two partnerships on one court make a game, so
+    over all rounds every possible partnership appears once. With a number of players that
+    is a multiple of 4 (or one more), this is exact. Otherwise a round has one partnership
+    left over; leftovers from different rounds are combined into extra games, and if one
+    is still alone it plays against two players who need the fewest games (the only case
+    where somebody partners the same person twice).
+    """
+    ids = list(player_ids)
+    rng.shuffle(ids)
+    items = ids + ([None] if len(ids) % 2 else [])
+    opp = Counter()
 
-    return min(options, key=cost)
+    def opp_cost(p, q):
+        return sum(opp[frozenset((x, y))] for x in p for y in q)
+
+    def add(games, p, q):
+        games.append((p, q))
+        for x, y in itertools.product(p, q):
+            opp[frozenset((x, y))] += 1
+
+    games, waiting = [], None
+    for r in range(len(items) - 1):
+        pairs = [(a, b) for a, b in circle_round(items, r) if a is not None and b is not None]
+        rng.shuffle(pairs)
+        if len(pairs) % 2:
+            # One partnership is left over this round. Pick one that shares no player with the
+            # partnership already waiting, so the two can play each other on another court.
+            spare = next(p for p in pairs if not (waiting and set(p) & set(waiting)))
+            pairs.remove(spare)
+            if waiting:
+                add(games, waiting, spare)
+                waiting = None
+            else:
+                waiting = spare
+        while pairs:  # put partnerships together, spreading opponents around
+            p = pairs.pop(0)
+            i = min(range(len(pairs)), key=lambda k: opp_cost(p, pairs[k]))
+            add(games, p, pairs.pop(i))
+    if waiting:  # odd number of leftovers: the only time a partnership repeats
+        played = Counter(x for g in games for pair in g for x in pair)
+        others = sorted((x for x in ids if x not in waiting), key=lambda x: (played[x], rng.random()))
+        add(games, waiting, (others[0], others[1]))
+    return games
 
 
 def scramble_games(division, players, sessions, unavailable, rng):
-    """New random partners every game. Each available player gets `games_per_session` games."""
+    """Each night, every available player partners with every other available player once."""
     out, sitting = {}, {}
-    partner_count, opp_count = Counter(), Counter()
-    per = division.games_per_session
     for session in sessions:
         away = unavailable.get(session.pk, set())
         here = [p.pk for p in players if p.pk not in away]
         sitting[session.pk] = [p.name for p in players if p.pk in away]
-        games = []
         if len(here) < 4:
-            out[session.pk] = games
+            out[session.pk] = []
             continue
-        played = Counter({pk: 0 for pk in here})
-        for _ in range(per * 4):  # safety bound
-            needing = [pk for pk in here if played[pk] < per]
-            if not needing:
-                break
-            n_games = min(len(here) // 4, max(1, -(-len(needing) // 4)))
-            pool = sorted(here, key=lambda pk: (played[pk], rng.random()))[: n_games * 4]
-            rng.shuffle(pool)
-            # Group players so that people who've partnered a lot aren't grouped together.
-            for g in range(n_games):
-                four = pool[g * 4:(g + 1) * 4]
-                (p, q), (r, s) = best_split(four, partner_count, opp_count)
-                games.append(PlannedGame(division.pk, (p, q), (r, s)))
-                partner_count[frozenset((p, q))] += 1
-                partner_count[frozenset((r, s))] += 1
-                for x, y in itertools.product((p, q), (r, s)):
-                    opp_count[frozenset((x, y))] += 1
-                for pk in four:
-                    played[pk] += 1
-        out[session.pk] = games
+        out[session.pk] = [PlannedGame(division.pk, p, q) for p, q in partner_rotation(here, rng)]
     return out, sitting
 
 
@@ -287,6 +300,7 @@ def build_plan(competition, seed=None):
 def save_plan(competition, plan):
     """Replace the round-robin schedule with the plan. Bracket games are kept."""
     Game.objects.filter(session__competition=competition, stage=Game.ROUND_ROBIN).delete()
+    scramble = set(competition.divisions.filter(kind="scramble").values_list("pk", flat=True))
     rows = []
     for sp in plan.sessions:
         for g in sp.games:
@@ -295,7 +309,8 @@ def save_plan(competition, plan):
                 team_a_id=g.team_a_id, team_b_id=g.team_b_id,
                 a1_id=g.a[0], a2_id=g.a[1] if len(g.a) > 1 else None,
                 b1_id=g.b[0], b2_id=g.b[1] if len(g.b) > 1 else None,
-                rounds_count=4,
+                # Scramble: a single game. Men's/women's/mixed: best 2 of 3.
+                rounds_count=1 if g.division_id in scramble else 3,
             ))
     Game.objects.bulk_create(rows)
     return len(rows)

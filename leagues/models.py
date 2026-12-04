@@ -166,11 +166,12 @@ class Division(models.Model):
     KIND_CHOICES = [(MENS, "Men's"), (WOMENS, "Women's"), (MIXED, "Mixed"), (SCRAMBLE, "Scramble")]
 
     RULES = {
-        MENS: "Teams of two men. Teams stay the same for the whole season.",
-        WOMENS: "Teams of two women. Teams stay the same for the whole season.",
-        MIXED: "Each team is one man and one woman. Teams stay the same for the whole season.",
-        SCRAMBLE: "No fixed teams: you get a new random partner every game. "
-                  "Standings are individual.",
+        MENS: "Teams of two men, the same all season. Matches are best 2 out of 3 games.",
+        WOMENS: "Teams of two women, the same all season. Matches are best 2 out of 3 games.",
+        MIXED: "Each team is one man and one woman, the same all season. "
+               "Matches are best 2 out of 3 games.",
+        SCRAMBLE: "No fixed teams: each night you partner with every other player once, "
+                  "one game per match. Standings are individual.",
     }
 
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="divisions")
@@ -180,7 +181,7 @@ class Division(models.Model):
     court_cap = models.PositiveSmallIntegerField(
         default=0, help_text="Max courts this division may use at once (0 = let the app decide).")
     games_per_session = models.PositiveSmallIntegerField(
-        default=3, help_text="Games each team (or scramble player) plays per session.")
+        default=3, help_text="Matches each team plays per session (scramble: automatic).")
 
     class Meta:
         unique_together = [("competition", "level", "kind")]

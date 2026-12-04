@@ -26,20 +26,20 @@
   </div>
   <div class="table-wrap"><table>
     <tr><th>#</th><th>{% if current.is_scramble %}Player{% else %}Team{% endif %}</th>
-      <th class="num">Played</th><th class="num">W</th><th class="num">L</th><th class="num">Points</th><th class="num">+/−</th></tr>
+      <th class="num">Played</th><th class="num">W</th><th class="num">L</th><th class="num">Points</th></tr>
     {% for r in rows %}
       <tr class="{% if r.key in my_keys %}mine{% endif %}{% if advance and forloop.counter == advance %} cutoff{% endif %}">
         <td class="rank">{{ r.rank }}</td>
         <td><b>{{ r.name }}</b>{% if r.detail %}<br><span class="muted" style="font-size:.82rem">{{ r.detail }}</span>{% endif %}</td>
         <td class="num">{{ r.played }}</td><td class="num"><b>{{ r.wins }}</b></td><td class="num">{{ r.losses }}</td>
-        <td class="num"><b>{{ r.points_for }}</b></td><td class="num">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}</td>
+        <td class="num"><b>{{ r.points_for }}</b></td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="empty-state">No teams yet.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="6" class="empty-state">No teams yet.</td></tr>{% endfor %}
   </table></div>
 </div>
 <p class="muted" style="font-size:.85rem;margin-top:.75rem">
-  W/L = rounds won and lost (4 rounds per game, played to 11). Points = points scored across all rounds.
-  {% if sort == 'wins' %}Ties are broken by head-to-head, then point difference, then points scored.{% else %}Ties are broken by wins, then point difference.{% endif %}
+  W/L = matches won and lost ({% if current.is_scramble %}one game to 11 each{% else %}best 2 of 3 games to 11{% endif %}). Points = every point scored in every game.
+  {% if sort == 'wins' %}Ranked by wins (then fewest losses); teams with the same record are ordered by points scored.{% else %}Ranked by points scored; ties are broken by wins.{% endif %}
   {% if advance %}Teams above the dashed line {% if competition.is_tournament %}advance to the bracket{% else %}make the playoffs{% endif %}.
   {% elif not competition.has_bracket %}<br><b>This is a league with no playoffs: the final standings decide the winner.</b>{% if role == "admin" %} <a href="{% url 'playoffs_setup' competition.pk %}">Add playoffs</a>{% endif %}
   {% elif current.is_scramble %}<br><b>Scramble divisions have no playoffs: the final standings decide the winner.</b>{% endif %}
